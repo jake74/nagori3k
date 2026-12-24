@@ -67,7 +67,7 @@ fun AppUi(app: MainActivity) {
                     when (app.overlay) {
                         "menu" -> GameMenu(app)
                         "settings" -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                            SettingsScreen(app) { app.overlay = "menu" }
+                            SettingsScreen(app) { app.backToMenu() }
                         }
                     }
                 }
@@ -83,7 +83,7 @@ fun AppUi(app: MainActivity) {
 fun GameScreen(app: MainActivity) {
     // Back (the system gesture or button) and a tap on the picture open the
     // menu; from the menu, Back resumes.
-    BackHandler { if (app.overlay == "none") app.openMenu() else if (app.overlay == "settings") app.overlay = "menu" else app.resumeGame() }
+    BackHandler { if (app.overlay == "none") app.openMenu() else if (app.overlay == "settings") app.backToMenu() else app.resumeGame() }
     AndroidView(factory = { app.makeGameView() }, modifier = Modifier.fillMaxSize())
     if (app.overlay == "none") {
         // With the on-screen controls showing, only their Menu button opens the menu. Without them a tap

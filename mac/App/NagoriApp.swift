@@ -122,6 +122,7 @@ enum LaunchArguments {
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds + 4) { state.scanlines.toggle() }
         }
         if args.contains("--report") {
+            NagoriGameView.setReadsCorner(true)
             // Where the game's picture sits in the window, for a test to read.
             DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
                 func find(_ view: NSView) -> NSView? {

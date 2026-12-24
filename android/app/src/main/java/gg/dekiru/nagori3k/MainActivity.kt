@@ -218,8 +218,16 @@ class MainActivity : ComponentActivity() {
         Native.setPaused(true)
         Native.stopAudio()
         releaseAll(true)
+        // The picture stands still, so it is only drawn again when something asks for it.
+        gameView?.renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
         overlay = "menu"
         applyChrome()
+    }
+
+    /** From the options back to the menu. The still picture is drawn again: stretching and the frame rate show on it. */
+    fun backToMenu() {
+        overlay = "menu"
+        gameView?.requestRender()
     }
 
     fun resumeGame() {
@@ -230,6 +238,7 @@ class MainActivity : ComponentActivity() {
         when (settings.touchControls) { "always" -> showTouch("always"); "never" -> hideTouch("never") }
         settings.apply()
         Native.setPaused(false)
+        gameView?.renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
         Native.startAudio()
         applyChrome()
     }

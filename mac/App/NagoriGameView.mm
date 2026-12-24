@@ -15,6 +15,7 @@ static std::atomic<bool> stretchTo16by9{true};
 static std::atomic<bool> stickSteers{true};
 static std::atomic<bool> triggersSteer{false};
 static std::atomic<bool> showsFrameRate{false};
+static std::atomic<bool> readsCorner{false};
 static std::atomic<int> cornerWhite{0}, cornerBlack{0}, cornerTotal{0};
 static std::atomic<int> lastPictureWidth{0}, lastPictureHeight{0};
 
@@ -105,6 +106,7 @@ static bool PadElementPressed(GCExtendedGamepad *pad, NSInteger element)
 + (void)setStickSteers:(BOOL)steer { stickSteers = steer; }
 + (void)setTriggersSteer:(BOOL)steer { triggersSteer = steer; }
 + (void)setShowsFrameRate:(BOOL)show { showsFrameRate = show; }
++ (void)setReadsCorner:(BOOL)read { readsCorner = read; }
 + (NSString *)cornerSummary { return [NSString stringWithFormat:@"%d white, %d black of %d; game frame rate %.1f", cornerWhite.load(), cornerBlack.load(), cornerTotal.load(), nagori_game_fps()]; }
 + (NSSize)pictureSize { return NSMakeSize(lastPictureWidth, lastPictureHeight); }
 
@@ -267,7 +269,7 @@ static bool PadElementPressed(GCExtendedGamepad *pad, NSInteger element)
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
     }
     if (showsFrameRate) nagori_draw_fps(vw, vh);
-    {
+    if (readsCorner) {
         // A 24 by 12 patch from the very top right corner, counted for the test report.
         unsigned char patch[24 * 12 * 4];
         glReadPixels(vw - 24, vh - 12, 24, 12, GL_RGBA, GL_UNSIGNED_BYTE, patch);

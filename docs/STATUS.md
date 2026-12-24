@@ -47,6 +47,17 @@ this up next. The detailed history is in
    seen about 12 fps in a busier scene, not yet found by script. The open
    choice is whether to let the processors run faster than the console's in
    busy scenes (smoother than the original, a change of faithfulness).
+   **Compiler settings, tried 2026-12-24 and not adopted:** building the core
+   with link-time and profile-guided optimisation together. On the Mac,
+   with no speed limit, the busy stretch (game frames 1770 to 2400) went from
+   58.3 to 60.2 fps (+3.2%, five runs of each, no overlap), frames 900 to 1770
+   from 65.3 to 67.1 (+2.8%), and later frames did not change (47.9, 48.0).
+   Either one alone was within the noise. The differential test was clean.
+   The Mac does not need it, and it would mean keeping a profile file in step
+   with the core and the compiler. Not measured on the Pad, which would need
+   a profile of its own, made with the NDK's compiler. It needs no change to
+   the core: `-fprofile-instr-use` in the CMake flags and
+   `CMAKE_INTERPROCEDURAL_OPTIMIZATION=ON`.
 3. **Not yet tried by a person:** on the Mac, the icon in the Dock, the
    Game and Controls tabs' layout, capturing a button on the mapping
    screen, switching games; the update banner's buttons on the Mac; "Check
