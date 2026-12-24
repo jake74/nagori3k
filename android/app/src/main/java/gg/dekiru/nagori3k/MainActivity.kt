@@ -156,9 +156,9 @@ class MainActivity : ComponentActivity() {
         val system = File(filesDir, "system").also { copyBios(it) }
         val saves = File(filesDir, "saves").also { it.mkdirs() }
         val core = File(applicationInfo.nativeLibraryDir, "libnuance_libretro.so")
-        // A .chd or .zip is unpacked into the cache for as long as its game runs.
-        // If the app was closed without warning, the copy (most of a gigabyte)
-        // was left behind: anything there now is from an earlier run.
+        // The core keeps a game's boot file in the cache for as long as it runs
+        // (formerly, a whole unpacked .chd). If the app was closed without
+        // warning it was left behind: anything there now is from an earlier run.
         cacheDir.listFiles { f -> f.isDirectory && f.name.startsWith("nuance_") }?.forEach { it.deleteRecursively() }
         coreStarted = Native.init(core.path, system.path, saves.path, cacheDir.path, intent.getBooleanExtra("perf", false))
         if (!coreStarted) message = "The emulator core could not be loaded."
@@ -177,9 +177,8 @@ class MainActivity : ComponentActivity() {
         settings.apply()
         message = null
         starting = game.title
-        // Off the main thread: a .chd is unpacked to a plain image first, which
-        // takes several seconds, and Android closes an app whose screen stops
-        // answering for that long.
+        // Off the main thread: the disc image may be on slow or remote storage,
+        // and Android closes an app whose screen stops answering for too long.
         lifecycleScope.launch {
             val loaded = withContext(Dispatchers.IO) {
                 // The core outlives this screen. If Android made the screen afresh

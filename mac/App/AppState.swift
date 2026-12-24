@@ -174,9 +174,9 @@ final class AppState: ObservableObject {
 
     // MARK: Playing
 
-    /// A folder of this run's own for the disc images the core unpacks, with
+    /// A folder of this run's own for the core's temporary files, with
     /// those of runs that ended without warning deleted. Named by process, so
-    /// that a second copy of the app does not lose the image it is playing.
+    /// that a second copy of the app does not lose the files it is using.
     private func prepareUnpackFolder() {
         let fm = FileManager.default
         let base = fm.temporaryDirectory

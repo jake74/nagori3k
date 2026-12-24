@@ -238,10 +238,10 @@ void CreateFramebuffer()
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
-// The core unpacks a disc image into a temporary folder and deletes it only in
+// The core puts a game's boot file in a temporary folder and deletes it only in
 // retro_deinit, not when the game is unloaded. Taking the core down and up
 // again between games is what clears it; all it keeps otherwise is static.
-void ClearUnpackedImages()
+void ClearTemporaryFiles()
 {
     core.deinit();
     core.init();
@@ -302,7 +302,7 @@ bool nagori_load_game(const char *path)
     game.path = path;
     if (!core.load_game(&game)) {
         Log("nagori: the core could not load %s\n", path);
-        ClearUnpackedImages();
+        ClearTemporaryFiles();
         return false;
     }
     bGameLoaded = true;
@@ -453,7 +453,7 @@ void nagori_unload_game(void)
     core.unload_game();
     bGameLoaded = false;
     DestroyFramebuffer();
-    ClearUnpackedImages();
+    ClearTemporaryFiles();
 }
 
 void nagori_shutdown(void)

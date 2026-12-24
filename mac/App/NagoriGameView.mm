@@ -177,7 +177,7 @@ static bool PadElementPressed(GCExtendedGamepad *pad, NSInteger element)
     _gameLoaded = YES;
     [self releaseKeys];
     // Quitting does not take the view down first, and the game has to be let
-    // go for its saves to be written and its unpacked disc image deleted.
+    // go for its saves to be written and its temporary files deleted.
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(stopGame) name:NSApplicationWillTerminateNotification object:nil];
 
     AudioComponentDescription d = { kAudioUnitType_Output, kAudioUnitSubType_DefaultOutput, kAudioUnitManufacturer_Apple, 0, 0 };

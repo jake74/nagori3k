@@ -30,7 +30,7 @@ this up next. The detailed history is in
    smoother"). Both apps are built with them; the Pad has the build. A
    0.3.1 or 0.4 would carry all of it.
    Also ten fixes from a code review (2026-12-24): Android 10 no longer
-   crashes at launch; unpacked `.chd` images are deleted when a game ends;
+   crashes at launch; temporary files are deleted when a game ends;
    deleting high scores works while a game is paused; no answer from
    Wikipedia no longer hides cover art for a week. **Not yet tried by a
    person:** sound carrying on when headphones or Bluetooth come and go
@@ -193,16 +193,19 @@ repository was made public on 2026-11-17.
 
 ## Disc images
 
-`.iso` and `.chd` load (on `main`; release 0.3 only loads DVD-format CHDs). A `.chd` is unpacked to a plain image in a
-temporary folder each time its game starts (several seconds; on Android
-the library says "Starting ...", and the load runs off the main thread so
-that Android does not close the app for not answering). Both kinds of CHD
-work: `chdman createdvd` (plain sectors) and `chdman createcd` (CD frames,
-unpacked by `ExtractChdToIso` in the core since 2026-11-17; before that
-they failed, and on Android 0.3 the failure froze and closed the app).
-The Android app clears unpacked copies left in its cache by an earlier
-run that was closed without warning. The Mac app still loads on its main
-thread, so a `.chd` there pauses the window for a few seconds.
+`.iso` and `.chd` load (on `main`; release 0.3 only loads DVD-format CHDs). Both
+are read in place, the `.chd` decompressed a hunk at a time as the game asks for
+it (`core/src/discimage.cpp`, since 2026-12-24); only the game's boot file, about
+5 MB, is written to a temporary folder. Before that a `.chd` was unpacked to a
+700 MB image at every start: 4.7 s (DVD) and 5.8 s (CD) on the Mac, now under
+0.05 s. A game's first read of a file takes about 27 ms on the Mac against 7 ms
+from an `.iso`; the reads after it are normally fetched ahead on another thread.
+Both kinds of CHD work: `chdman createdvd` (plain sectors) and `chdman createcd`
+(CD frames). Every byte of both test files was compared with the plain image.
+The `.chd` now has to stay reachable while its game runs, as an `.iso` always did.
+A damaged one is refused if its map is damaged; damage further in shows up only
+when the game reads there. Both apps still clear temporary folders left by an
+earlier run that was closed without warning.
 
 ## Things that are easy to get wrong
 

@@ -75,8 +75,8 @@ void nagori_add_spinner(float counts);        // relative turn from a mouse, tra
 // With the GL context current, as for nagori_run_frame.
 void nagori_erase_high_scores(void);
 
-// Saves, stops the emulation, releases the game and deletes any disc image
-// unpacked for it. The core stays loaded.
+// Saves, stops the emulation, releases the game and deletes the temporary
+// files made for it. The core stays loaded.
 void nagori_unload_game(void);
 void nagori_shutdown(void);
 
