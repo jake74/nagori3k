@@ -12,6 +12,7 @@ static bool keyHeld[NagoriNuonButtonCount];
 static bool coreStarted = false;
 static std::atomic<bool> stretchToFill{false};
 static std::atomic<bool> stretchTo16by9{true};
+static std::atomic<bool> stickSteers{true};
 static std::atomic<bool> triggersSteer{false};
 static std::atomic<bool> showsFrameRate{false};
 static std::atomic<int> cornerWhite{0}, cornerBlack{0}, cornerTotal{0};
@@ -101,6 +102,7 @@ static bool PadElementPressed(GCExtendedGamepad *pad, NSInteger element)
 
 + (void)setStretchToFill:(BOOL)stretch { stretchToFill = stretch; }
 + (void)setStretchOnlyTo16by9InFullScreen:(BOOL)limit { stretchTo16by9 = limit; }
++ (void)setStickSteers:(BOOL)steer { stickSteers = steer; }
 + (void)setTriggersSteer:(BOOL)steer { triggersSteer = steer; }
 + (void)setShowsFrameRate:(BOOL)show { showsFrameRate = show; }
 + (NSString *)cornerSummary { return [NSString stringWithFormat:@"%d white, %d black of %d; game frame rate %.1f", cornerWhite.load(), cornerBlack.load(), cornerTotal.load(), nagori_game_fps()]; }
@@ -124,7 +126,17 @@ static bool PadElementPressed(GCExtendedGamepad *pad, NSInteger element)
 }
 
 - (BOOL)acceptsFirstResponder { return YES; }
+- (void)viewWillMoveToWindow:(NSWindow *)newWindow
+{
+    [super viewWillMoveToWindow:newWindow];
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    if (self.window) [center removeObserver:self name:NSWindowDidResignKeyNotification object:self.window];
+    if (newWindow) [center addObserver:self selector:@selector(releaseKeys) name:NSWindowDidResignKeyNotification object:newWindow];
+}
 - (void)viewDidMoveToWindow { [super viewDidMoveToWindow]; [self.window makeFirstResponder:self]; }
+
+// A key let go while another window has the keyboard is never reported here.
+- (void)releaseKeys { memset(keyHeld, 0, sizeof(keyHeld)); }
 
 - (BOOL)isFullScreen { return (self.window.styleMask & NSWindowStyleMaskFullScreen) != 0; }
 
@@ -161,7 +173,10 @@ static bool PadElementPressed(GCExtendedGamepad *pad, NSInteger element)
     [self.openGLContext makeCurrentContext];
     if (!nagori_load_game(path.fileSystemRepresentation)) return NO;
     _gameLoaded = YES;
-    memset(keyHeld, 0, sizeof(keyHeld));
+    [self releaseKeys];
+    // Quitting does not take the view down first, and the game has to be let
+    // go for its saves to be written and its unpacked disc image deleted.
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(stopGame) name:NSApplicationWillTerminateNotification object:nil];
 
     AudioComponentDescription d = { kAudioUnitType_Output, kAudioUnitSubType_DefaultOutput, kAudioUnitManufacturer_Apple, 0, 0 };
     AudioUnit unit;
@@ -185,6 +200,7 @@ static bool PadElementPressed(GCExtendedGamepad *pad, NSInteger element)
 
 - (void)stopGame
 {
+    [NSNotificationCenter.defaultCenter removeObserver:self name:NSApplicationWillTerminateNotification object:nil];
     [_timer invalidate];
     _timer = nil;
     if (_audio) { AudioOutputUnitStop(_audio); AudioComponentInstanceDispose(_audio); _audio = NULL; }
@@ -213,10 +229,11 @@ static bool PadElementPressed(GCExtendedGamepad *pad, NSInteger element)
     // The core turns the claw from one number, -1 to 1. The stick gives it;
     // so, if asked, do the triggers: right minus left, so that squeezing both
     // cancels out, and the further in, the faster.
-    float turn = pad ? pad.leftThumbstick.xAxis.value : 0.0f;
+    const bool stick = pad && stickSteers;
+    float turn = stick ? pad.leftThumbstick.xAxis.value : 0.0f;
     if (pad && triggersSteer) turn += pad.rightTrigger.value - pad.leftTrigger.value;
     turn = turn < -1.0f ? -1.0f : (turn > 1.0f ? 1.0f : turn);
-    nagori_set_stick(turn, pad ? -pad.leftThumbstick.yAxis.value : 0.0f);
+    nagori_set_stick(turn, stick ? -pad.leftThumbstick.yAxis.value : 0.0f);
 
     nagori_run_frame();
 

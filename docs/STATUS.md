@@ -29,6 +29,14 @@ this up next. The detailed history is in
    about 5% overall on the Pad, felt by Jake as "a little faster and a little
    smoother"). Both apps are built with them; the Pad has the build. A
    0.3.1 or 0.4 would carry all of it.
+   Also ten fixes from a code review (2026-12-24): Android 10 no longer
+   crashes at launch; unpacked `.chd` images are deleted when a game ends;
+   deleting high scores works while a game is paused; no answer from
+   Wikipedia no longer hides cover art for a week. **Not yet tried by a
+   person:** sound carrying on when headphones or Bluetooth come and go
+   (Android), the first d-pad press after the menu on a controller whose
+   d-pad is a hat, and, on the Mac, switching the stick off with trigger
+   steering on, and switching to another app with a key held.
 2. **Speed is parked again, at a natural stop.** The core's speed plan and
    its results are in `core/docs/speed-plan.md`,
    `core/docs/speed-stage0-results.md` and

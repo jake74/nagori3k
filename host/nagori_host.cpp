@@ -46,6 +46,10 @@ std::map<std::string, std::string> options;
 std::atomic<bool> optionsChanged{false};
 std::string optionValueScratch; // the core reads the pointer straight away
 
+// Held while a game is loaded, stepped or let go: a frontend may load on one
+// thread and unload on another. Recursive, because these call each other.
+std::recursive_mutex gameMutex;
+
 retro_hw_render_callback hwRender = {};
 bool bGameLoaded = false;
 bool bContextReady = false;
@@ -234,6 +238,15 @@ void CreateFramebuffer()
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
+// The core unpacks a disc image into a temporary folder and deletes it only in
+// retro_deinit, not when the game is unloaded. Taking the core down and up
+// again between games is what clears it; all it keeps otherwise is static.
+void ClearUnpackedImages()
+{
+    core.deinit();
+    core.init();
+}
+
 } // namespace
 
 extern "C" {
@@ -283,10 +296,15 @@ void nagori_set_option(const char *key, const char *value)
 
 bool nagori_load_game(const char *path)
 {
+    std::lock_guard<std::recursive_mutex> lock(gameMutex);
     if (!core.handle || bGameLoaded) return false;
     retro_game_info game = {};
     game.path = path;
-    if (!core.load_game(&game)) { Log("nagori: the core could not load %s\n", path); return false; }
+    if (!core.load_game(&game)) {
+        Log("nagori: the core could not load %s\n", path);
+        ClearUnpackedImages();
+        return false;
+    }
     bGameLoaded = true;
     retro_system_av_info av = {};
     core.get_system_av_info(&av);
@@ -302,6 +320,7 @@ bool nagori_load_game(const char *path)
 
 void nagori_context_ready(void)
 {
+    std::lock_guard<std::recursive_mutex> lock(gameMutex);
     bContextReady = true;
     if (!bGameLoaded) return;
     CreateFramebuffer();
@@ -310,6 +329,7 @@ void nagori_context_ready(void)
 
 void nagori_run_frame(void)
 {
+    std::lock_guard<std::recursive_mutex> lock(gameMutex);
     if (!bGameLoaded || !fbo) return;
     core.run();
     if (gameFrameCount) {
@@ -409,12 +429,31 @@ void nagori_add_spinner(float counts)
     while (!spinnerOwed.compare_exchange_weak(owed, owed + counts)) {}
 }
 
+void nagori_erase_high_scores(void)
+{
+    std::lock_guard<std::recursive_mutex> lock(gameMutex);
+    if (!bGameLoaded || !fbo) return;
+    static const char *const key = "nuance_t3k_high_scores";
+    std::string before = "keep";
+    {
+        std::lock_guard<std::mutex> optionsLock(optionsMutex);
+        const auto it = options.find(key);
+        if (it != options.end()) before = it->second;
+    }
+    // The core acts on a changed option at the start of its next frame.
+    nagori_set_option(key, "erase");
+    nagori_run_frame();
+    nagori_set_option(key, before.c_str());
+}
+
 void nagori_unload_game(void)
 {
+    std::lock_guard<std::recursive_mutex> lock(gameMutex);
     if (!bGameLoaded) return;
     core.unload_game();
     bGameLoaded = false;
     DestroyFramebuffer();
+    ClearUnpackedImages();
 }
 
 void nagori_shutdown(void)

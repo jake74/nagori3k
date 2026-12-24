@@ -42,7 +42,10 @@ final class BoxArtStore: ObservableObject {
         if let attrs = try? FileManager.default.attributesOfItem(atPath: missing.path),
            let date = attrs[.modificationDate] as? Date, Date().timeIntervalSince(date) < 7 * 86400 { return }
 
-        if let data = await Self.fetchFromWikipedia(title: game.title), let image = NSImage(data: data) {
+        let data: Data?
+        // No answer (offline, say) is not "no match": it is asked again next time.
+        do { data = try await Self.fetchFromWikipedia(title: game.title) } catch { return }
+        if let data, let image = NSImage(data: data) {
             try? data.write(to: cached)
             images[game.url] = image
         } else {
@@ -55,7 +58,14 @@ final class BoxArtStore: ObservableObject {
         String(title.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) })
     }
 
-    nonisolated static func fetchFromWikipedia(title: String) async -> Data? {
+    nonisolated private static func get(_ request: URLRequest) async throws -> Data {
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return data
+    }
+
+    /// Nil when Wikipedia answered and has no match; throws when it did not answer.
+    nonisolated static func fetchFromWikipedia(title: String) async throws -> Data? {
         var components = URLComponents(string: "https://en.wikipedia.org/w/api.php")!
         components.queryItems = [
             .init(name: "action", value: "query"), .init(name: "format", value: "json"),
@@ -67,9 +77,9 @@ final class BoxArtStore: ObservableObject {
         guard let url = components.url else { return nil }
         var request = URLRequest(url: url, timeoutInterval: 15)
         request.setValue("nagori3k/0.1 (https://github.com/jake74/nagori3k)", forHTTPHeaderField: "User-Agent")
-        guard let (data, _) = try? await URLSession.shared.data(for: request),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let query = json["query"] as? [String: Any],
+        guard let json = try JSONSerialization.jsonObject(with: try await get(request)) as? [String: Any],
+              json["error"] == nil else { throw URLError(.cannotParseResponse) }
+        guard let query = json["query"] as? [String: Any],
               let pages = query["pages"] as? [String: [String: Any]] else { return nil }
         let wanted = key(title)
         for page in pages.values {
@@ -78,8 +88,7 @@ final class BoxArtStore: ObservableObject {
                   let source = thumbnail["source"] as? String, let imageURL = URL(string: source) else { continue }
             var imageRequest = URLRequest(url: imageURL, timeoutInterval: 20)
             imageRequest.setValue("nagori3k/0.1 (https://github.com/jake74/nagori3k)", forHTTPHeaderField: "User-Agent")
-            if let (imageData, response) = try? await URLSession.shared.data(for: imageRequest),
-               (response as? HTTPURLResponse)?.statusCode == 200 { return imageData }
+            return try await get(imageRequest)
         }
         return nil
     }

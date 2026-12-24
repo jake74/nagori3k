@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -74,9 +75,13 @@ class BoxArt(context: Context, private val scope: CoroutineScope) {
         val missing = File(cacheDir, key(game.title) + ".none")
         if (missing.exists() && System.currentTimeMillis() - missing.lastModified() < 7L * 86400 * 1000) return null
 
-        val data = runCatching { fetchFromWikipedia(game.title) }.getOrNull()
+        // No answer (offline, say) is not "no match": it is asked again next time.
+        val data = try { fetchFromWikipedia(game.title) } catch (e: Exception) { return null }
         val bitmap = data?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
-        if (bitmap != null) cached.writeBytes(data) else runCatching { missing.writeBytes(ByteArray(0)); missing.setLastModified(System.currentTimeMillis()) }
+        runCatching {
+            if (bitmap != null) cached.writeBytes(data)
+            else { missing.writeBytes(ByteArray(0)); missing.setLastModified(System.currentTimeMillis()) }
+        }
         return bitmap
     }
 
@@ -86,21 +91,24 @@ class BoxArt(context: Context, private val scope: CoroutineScope) {
         /** Letters and digits only, lower case: "FreeFall 3050 A.D" and "Freefall 3050 A.D." are the same title. */
         fun key(title: String) = title.lowercase().filter { it.isLetterOrDigit() }
 
-        private fun get(url: String): ByteArray? {
+        private fun get(url: String): ByteArray {
             val connection = URL(url).openConnection() as HttpURLConnection
             connection.setRequestProperty("User-Agent", AGENT)
             connection.connectTimeout = 15000
             connection.readTimeout = 20000
             return try {
-                if (connection.responseCode == 200) connection.inputStream.use { it.readBytes() } else null
+                if (connection.responseCode != 200) throw IOException("HTTP ${connection.responseCode}")
+                connection.inputStream.use { it.readBytes() }
             } finally { connection.disconnect() }
         }
 
+        /** Null when Wikipedia answered and has no match; throws when it did not answer. */
         fun fetchFromWikipedia(title: String): ByteArray? {
             val search = URLEncoder.encode("$title Nuon video game", "UTF-8")
             val api = "https://en.wikipedia.org/w/api.php?action=query&format=json&prop=pageimages&piprop=thumbnail" +
                 "&pithumbsize=600&pilicense=any&generator=search&gsrsearch=$search&gsrlimit=5"
-            val json = JSONObject(String(get(api) ?: return null))
+            val json = JSONObject(String(get(api)))
+            if (json.has("error")) throw IOException("Wikipedia answered with an error")
             val pages = json.optJSONObject("query")?.optJSONObject("pages") ?: return null
             val wanted = key(title)
             for (id in pages.keys()) {

@@ -376,7 +376,12 @@ class TouchControlsView(context: Context, private val app: MainActivity) : View(
         if (spinId >= 0 || stick != 0f) setStick(0f)
         spinId = -1
         if (last) dead = true
+        // Released here rather than left to updateHeld, which only sends changes:
+        // the activity may have let go of the buttons itself. Auto-fire presses A again.
+        for (code in 0 until MENU) if (sent and (1 shl code) != 0) Native.setButton(code, false)
+        sent = 0
         updateHeld()
+        invalidate()
     }
 
     // --- The invisible stick

@@ -4,6 +4,9 @@
     <!-- The games folder can be anywhere on the device's storage. This app is
          installed directly, not through a store, so it may ask for this. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <!-- Android 10 has no such permission: there it is this one, with
+         requestLegacyExternalStorage below. Later versions ignore both. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
     <!-- Cover art is looked up on Wikipedia, and the app asks GitHub once a day
          whether a newer release exists (switchable in Options). Nothing else
          uses the network. -->
@@ -14,6 +17,7 @@
         android:label="nagori3k"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
+        android:requestLegacyExternalStorage="true"
         android:isGame="true"
         android:theme="@style/AppTheme">
         <activity

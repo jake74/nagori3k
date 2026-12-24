@@ -1,6 +1,8 @@
 package gg.dekiru.nagori3k
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.opengl.GLSurfaceView
 import android.os.Build
@@ -25,6 +27,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
@@ -74,6 +78,13 @@ class MainActivity : ComponentActivity() {
         uri?.let { pathFor(it) }?.let { settings.libraryPath = it; refreshLibrary() }
     }
 
+    /** Android 10 only; see askForFileAccess. */
+    private val askToRead = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        // Refused for good, Android no longer asks: the switch is on the app's own page in Settings.
+        if (!granted && !shouldShowRequestPermissionRationale(Manifest.permission.READ_EXTERNAL_STORAGE))
+            startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         settings = Settings(this)
@@ -97,7 +108,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        hasFileAccess = Environment.isExternalStorageManager()
+        hasFileAccess = canReadFiles()
         refreshLibrary()
         gameView?.onResume()
         if (gameLoaded && overlay == "none") Native.startAudio()
@@ -105,7 +116,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        touchView?.cancelAll(false)
+        // Let go of everything: what is released while the app is away is never reported.
+        releaseAll(false)
         // With no frames asked for, the core's emulation thread goes idle by itself.
         Native.stopAudio()
         gameView?.onPause()
@@ -118,7 +130,13 @@ class MainActivity : ComponentActivity() {
 
     fun chooseFolder() = pickFolder.launch(null)
 
+    /** "All files access" came with Android 11; before it, the ordinary storage permission does. */
+    private fun canReadFiles() =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager()
+        else checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+
     fun askForFileAccess() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) { askToRead.launch(Manifest.permission.READ_EXTERNAL_STORAGE); return }
         startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
     }
 
@@ -199,7 +217,7 @@ class MainActivity : ComponentActivity() {
         if (playing == null || overlay != "none") return
         Native.setPaused(true)
         Native.stopAudio()
-        releaseAll()
+        releaseAll(true)
         overlay = "menu"
         applyChrome()
     }
@@ -216,11 +234,13 @@ class MainActivity : ComponentActivity() {
         applyChrome()
     }
 
-    private fun releaseAll() {
+    /** `last`: the on-screen controls are finished with too, not only let go of. */
+    private fun releaseAll(last: Boolean) {
         for (b in 0 until nuonButtonNames.size) Native.setButton(b, false)
         Native.setStick(0f, 0f)
-        touchView?.cancelAll(true)
+        hat.fill(false); triggerAsButton.fill(false)
         startHeld = false; selectHeld = false
+        touchView?.cancelAll(last)
     }
 
     fun showTouch(reason: String) {
@@ -266,10 +286,15 @@ class MainActivity : ComponentActivity() {
         if (gameLoaded) {
             gameLoaded = false
             Native.stopAudio()
-            // On the GL thread, where the core's graphics objects live; then the view can go.
-            if (view != null) view.queueEvent { Native.unloadGame() } else Native.unloadGame()
+            // On the GL thread, where the core's graphics objects live. Waited for, because
+            // the view drops what is still queued once it leaves the screen.
+            if (view != null) {
+                val done = CountDownLatch(1)
+                view.queueEvent { try { Native.unloadGame() } finally { done.countDown() } }
+                if (!done.await(3, TimeUnit.SECONDS)) Log.w(TAG, "the game is still being unloaded")
+            } else Native.unloadGame()
         }
-        releaseAll()
+        releaseAll(true)
         hideTouch("game stopped")
         Native.setPaused(false)
         overlay = "none"
@@ -281,10 +306,7 @@ class MainActivity : ComponentActivity() {
 
     /** Removes the kept high scores. With a game running, the core also puts the game's own table back. */
     fun deleteHighScores() {
-        if (gameLoaded) {
-            Native.setOption("nuance_t3k_high_scores", "erase")
-            window.decorView.postDelayed({ settings.apply() }, 500)
-        }
+        if (gameLoaded) gameView?.queueEvent { Native.eraseHighScores() }
         File(filesDir, "saves").listFiles()?.filter { it.extension == "hiscores" }?.forEach { it.delete() }
     }
 

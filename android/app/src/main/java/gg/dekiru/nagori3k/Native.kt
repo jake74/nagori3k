@@ -25,5 +25,7 @@ object Native {
     @JvmStatic external fun setPaused(on: Boolean)
     @JvmStatic external fun startAudio()
     @JvmStatic external fun stopAudio()
+    /** On the GL thread. Works while the game is paused. */
+    @JvmStatic external fun eraseHighScores()
     @JvmStatic external fun unloadGame()
 }

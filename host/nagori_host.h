@@ -70,7 +70,13 @@ void nagori_set_button(NagoriButton button, bool down);
 void nagori_set_stick(float x, float y);      // left stick, -1..1
 void nagori_add_spinner(float counts);        // relative turn from a mouse, trackpad or spinner
 
-// Saves, stops the emulation and releases the game. The core stays loaded.
+// Deletes the running game's kept high scores and puts its original table back.
+// Runs one frame to do it, so it works while the frontend has the game paused.
+// With the GL context current, as for nagori_run_frame.
+void nagori_erase_high_scores(void);
+
+// Saves, stops the emulation, releases the game and deletes any disc image
+// unpacked for it. The core stays loaded.
 void nagori_unload_game(void);
 void nagori_shutdown(void);
 

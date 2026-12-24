@@ -68,7 +68,7 @@ final class AppState: ObservableObject {
         let d = UserDefaults.standard
         d.register(defaults: [
             "stickEnabled": true, "stickSensitivity": 140.0, "stickWeight": 100.0, "stickReversed": false, "triggersSteer": false,
-            "scanlines": false, "showFrameRate": false, "stretchToFill": false, "stretchTo16by9": true, "frameLimit": 30, "skipControllerMessage": true, "keepHighScores": true, "checkForUpdates": true,
+            "scanlines": false, "showFrameRate": false, "stretchToFill": false, "stretchTo16by9": true, "skipControllerMessage": true, "keepHighScores": true, "checkForUpdates": true,
         ])
         libraryPath = d.string(forKey: "libraryPath") ?? ""
         stickEnabled = d.bool(forKey: "stickEnabled")
@@ -81,10 +81,12 @@ final class AppState: ObservableObject {
         stretchToFill = d.bool(forKey: "stretchToFill")
         stretchTo16by9 = d.bool(forKey: "stretchTo16by9")
         // Before there was a choice of rates this was a switch, on for 30.
-        if d.object(forKey: "frameLimit") == nil, let old = d.object(forKey: "limitTo30") as? Bool, old == false {
-            frameLimit = 0
+        // The default is here, not registered above: a registered one would hide
+        // that nothing has been stored yet.
+        if let stored = d.object(forKey: "frameLimit") as? Int {
+            frameLimit = stored
         } else {
-            frameLimit = d.integer(forKey: "frameLimit")
+            frameLimit = d.object(forKey: "limitTo30") as? Bool == false ? 0 : 30
         }
         skipControllerMessage = d.bool(forKey: "skipControllerMessage")
         keepHighScores = d.bool(forKey: "keepHighScores")
@@ -110,6 +112,7 @@ final class AppState: ObservableObject {
         func set(_ key: String, _ value: String) { NagoriGameView.setOption(key, value: value) }
         // The triggers go through the same flywheel as the stick, so either one needs it.
         set("nuance_controller", (stickEnabled || triggersSteer) ? "analog stick" : "d-pad only")
+        NagoriGameView.setStickSteers(stickEnabled)
         NagoriGameView.setTriggersSteer(triggersSteer)
         set("nuance_spinner_sensitivity", "\(Int(stickSensitivity))%")
         set("nuance_spinner_inertia", "\(Int(stickWeight))%")
@@ -171,8 +174,24 @@ final class AppState: ObservableObject {
 
     // MARK: Playing
 
+    /// A folder of this run's own for the disc images the core unpacks, with
+    /// those of runs that ended without warning deleted. Named by process, so
+    /// that a second copy of the app does not lose the image it is playing.
+    private func prepareUnpackFolder() {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory
+        let prefix = "nagori3k-unpacked-"
+        for name in (try? fm.contentsOfDirectory(atPath: base.path)) ?? [] where name.hasPrefix(prefix) {
+            guard let pid = pid_t(name.dropFirst(prefix.count)), pid > 0 else { continue }
+            if pid == getpid() || (kill(pid, 0) != 0 && errno == ESRCH) { try? fm.removeItem(at: base.appendingPathComponent(name)) }
+        }
+        let folder = base.appendingPathComponent(prefix + "\(getpid())", isDirectory: true)
+        if (try? fm.createDirectory(at: folder, withIntermediateDirectories: true)) != nil { setenv("TMPDIR", folder.path, 1) }
+    }
+
     func startCoreIfNeeded() -> Bool {
         if coreStarted { return true }
+        prepareUnpackFolder()
         let bundle = Bundle.main
         let core = (bundle.privateFrameworksPath ?? "") + "/nuance_libretro.dylib"
         let system = (bundle.resourcePath ?? "") + "/system"

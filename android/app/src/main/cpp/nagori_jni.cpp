@@ -6,10 +6,14 @@
 #include <android/log.h>
 #include <GLES3/gl3.h>
 #include <atomic>
+#include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <mutex>
 #include <string>
+#include <thread>
 #include "../../../../../host/nagori_host.h"
 
 namespace {
@@ -25,7 +29,12 @@ std::string Str(JNIEnv *env, jstring s)
     return out;
 }
 
+// audioMutex guards the three below: the stream is started and stopped on the
+// main and GL threads, and reopened on a thread of its own.
+std::mutex audioMutex;
 AAudioStream *audioStream = nullptr;
+bool audioWanted = false;
+uintptr_t audioGeneration = 0; // which stream an error report is about
 
 aaudio_data_callback_result_t AudioCallback(AAudioStream *, void *, void *audioData, int32_t numFrames)
 {
@@ -35,7 +44,7 @@ aaudio_data_callback_result_t AudioCallback(AAudioStream *, void *, void *audioD
     return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
 
-void StopAudio()
+void CloseStream()
 {
     if (!audioStream) return;
     AAudioStream_requestStop(audioStream);
@@ -43,16 +52,25 @@ void StopAudio()
     audioStream = nullptr;
 }
 
-void StartAudio()
+void ReopenAudio(uintptr_t generation);
+
+// AAudio ends a stream when its output goes away or changes (headphones,
+// Bluetooth). It may not be closed from this callback, so another thread does it.
+void AudioError(AAudioStream *, void *generation, aaudio_result_t)
 {
-    if (audioStream) return;
+    std::thread(ReopenAudio, (uintptr_t)generation).detach();
+}
+
+bool OpenStream()
+{
     AAudioStreamBuilder *builder = nullptr;
-    if (AAudio_createStreamBuilder(&builder) != AAUDIO_OK) return;
+    if (AAudio_createStreamBuilder(&builder) != AAUDIO_OK) return false;
     AAudioStreamBuilder_setSampleRate(builder, (int32_t)nagori_sample_rate());
     AAudioStreamBuilder_setChannelCount(builder, 2);
     AAudioStreamBuilder_setFormat(builder, AAUDIO_FORMAT_PCM_I16);
     AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
     AAudioStreamBuilder_setDataCallback(builder, AudioCallback, nullptr);
+    AAudioStreamBuilder_setErrorCallback(builder, AudioError, (void *)++audioGeneration);
     if (AAudioStreamBuilder_openStream(builder, &audioStream) == AAUDIO_OK) {
         char line[160];
         snprintf(line, sizeof(line), "audio: %d Hz, %d channels, burst %d frames", AAudioStream_getSampleRate(audioStream),
@@ -64,6 +82,38 @@ void StartAudio()
         LogLine("audio: could not open an output stream");
     }
     AAudioStreamBuilder_delete(builder);
+    return audioStream != nullptr;
+}
+
+void ReopenAudio(uintptr_t generation)
+{
+    // The new output may take a moment to be ready.
+    for (int attempt = 0; attempt < 5; attempt++) {
+        {
+            std::lock_guard<std::mutex> lock(audioMutex);
+            // Stopped, or already replaced, since the error was reported.
+            if (!audioWanted || generation != audioGeneration) return;
+            CloseStream();
+            LogLine("audio: the output changed, opening it again");
+            if (OpenStream()) return;
+            generation = audioGeneration;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    }
+}
+
+void StartAudio()
+{
+    std::lock_guard<std::mutex> lock(audioMutex);
+    audioWanted = true;
+    if (!audioStream) OpenStream();
+}
+
+void StopAudio()
+{
+    std::lock_guard<std::mutex> lock(audioMutex);
+    audioWanted = false;
+    CloseStream();
 }
 
 double Now()
@@ -200,6 +250,10 @@ Java_gg_dekiru_nagori3k_Native_startAudio(JNIEnv *, jclass) { StartAudio(); }
 
 JNIEXPORT void JNICALL
 Java_gg_dekiru_nagori3k_Native_stopAudio(JNIEnv *, jclass) { StopAudio(); }
+
+// On the GL thread. Works while the game is paused.
+JNIEXPORT void JNICALL
+Java_gg_dekiru_nagori3k_Native_eraseHighScores(JNIEnv *, jclass) { nagori_erase_high_scores(); }
 
 // On the GL thread.
 JNIEXPORT void JNICALL
