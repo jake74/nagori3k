@@ -58,6 +58,8 @@ class Settings(context: Context) {
     private val _touchControls = mutableStateOf(prefs.getString("touchControls", "auto") ?: "auto")
     private val _skipControllerMessage = bool("skipControllerMessage", true)
     private val _keepHighScores = bool("keepHighScores", true)
+    private val _processorThreads = bool("processorThreads", false)
+    private val _processorSpeed = int("processorSpeed", 100)
     private val _checkForUpdates = bool("checkForUpdates", true)
     private val _skippedUpdateVersion = mutableStateOf(prefs.getString("skippedUpdateVersion", "") ?: "")
 
@@ -77,6 +79,10 @@ class Settings(context: Context) {
     var touchControls by _touchControls; private set
     var skipControllerMessage by _skipControllerMessage; private set
     var keepHighScores by _keepHighScores; private set
+    /** Each NUON processor on a thread of its own. The core reads it when a game starts. */
+    var processorThreads by _processorThreads; private set
+    /** In percent of a real NUON's. Read when a game starts, too. */
+    var processorSpeed by _processorSpeed; private set
     var checkForUpdates by _checkForUpdates; private set
 
     /** The release the person chose not to be told about again. See Updates.kt. */
@@ -113,6 +119,7 @@ class Settings(context: Context) {
             "showFrameRate" -> showFrameRate = value
             "skipControllerMessage" -> skipControllerMessage = value
             "keepHighScores" -> keepHighScores = value
+            "processorThreads" -> processorThreads = value
             "checkForUpdates" -> checkForUpdates = value
         }
         apply()
@@ -123,6 +130,7 @@ class Settings(context: Context) {
         when (key) {
             "stickSensitivity" -> stickSensitivity = value
             "stickWeight" -> stickWeight = value
+            "processorSpeed" -> processorSpeed = value
             "frameLimit" -> frameLimit = value
         }
         apply()
@@ -155,6 +163,8 @@ class Settings(context: Context) {
         Native.setOption("nuance_max_fps", if (frameLimit > 0) "$frameLimit" else "unlimited")
         Native.setOption("nuance_skip_controller_message", if (skipControllerMessage) "enabled" else "disabled")
         Native.setOption("nuance_t3k_high_scores", if (keepHighScores) "keep" else "do not keep")
+        Native.setOption("nuance_mpe_threads", if (processorThreads) "enabled" else "disabled")
+        Native.setOption("nuance_mpe_speed", "$processorSpeed%")
         Native.setStretch(stretch)
         Native.setShowFps(showFrameRate)
     }

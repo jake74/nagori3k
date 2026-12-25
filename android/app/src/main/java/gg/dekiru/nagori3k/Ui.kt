@@ -239,6 +239,15 @@ fun SettingsScreen(app: MainActivity, onDone: () -> Unit) {
                 }
                 Note("Tempest 3000 plays faster the faster it draws, so the limit also sets the pace of the game.")
 
+                Heading("Experiment")
+                Toggle("Run the four processors at the same time", s.processorThreads) { s.set("processorThreads", it) }
+                Text("Speed of the processors", modifier = Modifier.padding(top = 14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((label, value) in listOf("As a real NUON" to 100, "1.5×" to 150, "2×" to 200))
+                        FilterChip(selected = s.processorSpeed == value, onClick = { s.set("processorSpeed", value) }, label = { Text(label) })
+                }
+                Note("Busy scenes slow down because the NUON itself was too slow for them. Both together, the switch and 1.5×, should keep them at full speed, but may have faults of their own. If the game is then too fast, set the frame rate limit above to 24. Changes take effect the next time a game is started: choose Back to library, then start it again.")
+
                 Heading("Tempest 3000")
                 Toggle("Skip the “controller configuration has changed” screen", s.skipControllerMessage) { s.set("skipControllerMessage", it) }
                 Toggle("Keep high scores", s.keepHighScores) { s.set("keepHighScores", it) }
