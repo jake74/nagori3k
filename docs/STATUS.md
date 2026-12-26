@@ -81,10 +81,12 @@ this up next. The detailed history is in
      played by hand.
    - Merlin Racing does not get past its first screens with any frame rate
      limit; set it to Uncapped. The default is 30.
-6. **iPhone.** The core runs as WebAssembly in a web view on an iPhone 15 Pro,
-   in a test app: the `wasm-port` branch of the core, `docs/wasm-port.md`.
-   Next is a proper app, starting with pause and resume, since leaving the
-   app ends the game.
+6. **iPhone, on the `feat/ios` branch (2026-12-26).** The core runs as
+   WebAssembly in a web view (`wasm-port` branch of the core). The app in
+   `ios/` has a library, adds `.iso` and `.chd` images, keeps high scores,
+   pauses when it is left, and plays Tempest 3000 at 18-24 fps on an
+   iPhone 15 Pro. See [ios-app.md](ios-app.md). Next: Android's touch
+   controls, game controllers, Options.
 
 ## Touch controls
 

@@ -1,0 +1,49 @@
+# The iPhone and iPad app. build.sh makes the project from this, in its build folder.
+name: nagori3k
+options: { bundleIdPrefix: gg.dekiru, deploymentTarget: { iOS: "17.0" } }
+targets:
+  nagori3k:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Assets.xcassets
+      - { path: web, type: folder, buildPhase: resources }
+      - { path: core, type: folder, buildPhase: resources }
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: nagori3k
+        CFBundleShortVersionString: "0.1"
+        CFBundleVersion: "1"
+        LSApplicationCategoryType: public.app-category.games
+        UILaunchScreen: {}
+        # The library is the Documents folder, "nagori3k" in the Files app.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        # The game's page comes from a server inside the app.
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+        # The app narrows this to landscape while a game is on, which an iPad
+        # allows only to an app that has the whole screen.
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIRequiresFullScreen: true
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: gg.dekiru.nagori3k
+      SWIFT_VERSION: "5.0"
+      TARGETED_DEVICE_FAMILY: "1,2"
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  # Goes through the app in the simulator (test.sh); no part of the app.
+  UITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{ target: nagori3k }]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: gg.dekiru.nagori3k.uitests
+      GENERATE_INFOPLIST_FILE: YES
+      SWIFT_VERSION: "5.0"
+schemes:
+  nagori3k: { build: { targets: { nagori3k: all } } }
+  UITests:
+    build: { targets: { nagori3k: all, UITests: [test] } }
+    test: { config: Release, targets: [UITests] }
