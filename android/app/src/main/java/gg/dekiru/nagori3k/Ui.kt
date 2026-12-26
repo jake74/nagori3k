@@ -235,18 +235,19 @@ fun SettingsScreen(app: MainActivity, onDone: () -> Unit) {
                 Text("Frame rate limit", modifier = Modifier.padding(top = 14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((label, value) in listOf("Uncapped" to 0, "30" to 30, "24" to 24, "20" to 20))
-                        FilterChip(selected = s.frameLimit == value, onClick = { s.set("frameLimit", value) }, label = { Text(label) })
+                        FilterChip(selected = s.frameLimit == value, enabled = s.processorSpeed >= 100, onClick = { s.set("frameLimit", value) }, label = { Text(label) })
                 }
-                Note("Tempest 3000 plays faster the faster it draws, so the limit also sets the pace of the game.")
+                Note(if (s.processorSpeed >= 100) "Tempest 3000 plays faster the faster it draws, so the limit also sets the pace of the game."
+                     else "Not used with Console pace, below: the speed of the processors sets the pace instead.")
 
                 Heading("Experiment")
                 Toggle("Run the four processors at the same time", s.processorThreads) { s.set("processorThreads", it) }
                 Text("Speed of the processors", modifier = Modifier.padding(top = 14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((label, value) in listOf("As a real NUON" to 100, "1.5×" to 150, "2×" to 200))
+                    for ((label, value) in listOf("Console pace" to 60, "1×" to 100, "1.5×" to 150, "2×" to 200))
                         FilterChip(selected = s.processorSpeed == value, onClick = { s.set("processorSpeed", value) }, label = { Text(label) })
                 }
-                Note("Busy scenes slow down because the NUON itself was too slow for them. Both together, the switch and 1.5×, should keep them at full speed, but may have faults of their own. If the game is then too fast, set the frame rate limit above to 24. Changes take effect the next time a game is started: choose Back to library, then start it again.")
+                Note("Busy scenes slow down because the NUON itself was too slow for them. Both together, the switch and 1.5×, should keep them at full speed, but may have faults of their own. If the game is then too fast, set the frame rate limit above to 24 or 20. Console pace is for Tempest 3000: it slows the processors until the game runs about as fast as on a real NUON, slowdowns included. On most phones it needs the switch on too. Changes take effect the next time a game is started: choose Back to library, then start it again.")
 
                 Heading("Tempest 3000")
                 Toggle("Skip the “controller configuration has changed” screen", s.skipControllerMessage) { s.set("skipControllerMessage", it) }

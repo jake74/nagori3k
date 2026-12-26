@@ -1,7 +1,7 @@
 # Where things stand
 
 Written 2026-11-16, at the end of the first long working session, and
-kept up since (last on 2026-11-17, at release 0.3), for whoever picks
+kept up since (last on 2026-12-26), for whoever picks
 this up next. The detailed history is in
 [android-plan.md](android-plan.md) and, in the core fork,
 `core/docs/apps-plan.md` and `core/docs/arm64-jit-plan.md`.
@@ -66,6 +66,25 @@ this up next. The detailed history is in
 4. **If the Mac app ever crashes,** look for `nagori3k-*.ips` (without
    `-cli`) in `~/Library/Logs/DiagnosticReports/`. The one crash reported so
    far (2026-11-16) was most likely a test run of the command-line player.
+
+5. **Processor threads, on the `feat/mpe-threads` branch, not on `main`
+   (2026-12-26).** Options has an Experiment section: run the four processors
+   at the same time, and their speed (Console pace, 1x, 1.5x, 2x). Off by
+   default. A Poco phone went from 16 to 25.5 fps in Tempest 3000 at 1x, and
+   29.5 at 1.5x. Also there: a fix for Merlin Racing freezing in a race.
+   Details in `core/docs/mpe-threads.md`.
+   - **The pace is not settled.** Jake finds the switch on, 1x and a limit of
+     24 closest to a real NUON, from memory; videos of consoles suggest 16-18
+     on average. To be checked against a real console, then made automatic
+     for Tempest 3000 only.
+   - Console pace (60% speed, ignores the frame rate limit) has not been
+     played by hand.
+   - Merlin Racing does not get past its first screens with any frame rate
+     limit; set it to Uncapped. The default is 30.
+6. **iPhone.** The core runs as WebAssembly in a web view on an iPhone 15 Pro,
+   in a test app: the `wasm-port` branch of the core, `docs/wasm-port.md`.
+   Next is a proper app, starting with pause and resume, since leaving the
+   app ends the game.
 
 ## Touch controls
 
