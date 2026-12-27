@@ -7,6 +7,7 @@ struct SettingsView: View {
         TabView {
             GameSettings().tabItem { Label("Game", systemImage: "display") }
             ControlsTab().tabItem { Label("Controls", systemImage: "gamecontroller") }
+            PerGameSettings().tabItem { Label("Per Game", systemImage: "slider.horizontal.3") }
         }
         .frame(width: 600)
     }
@@ -14,7 +15,6 @@ struct SettingsView: View {
 
 struct GameSettings: View {
     @EnvironmentObject var state: AppState
-    @State private var confirmDelete = false
 
     var body: some View {
         Form {
@@ -26,26 +26,6 @@ struct GameSettings: View {
                 Text("The game draws a 4:3 picture and has no widescreen mode. Stretched, it fills a wide screen but everything is wider than it should be.")
                     .font(.footnote).foregroundStyle(.secondary)
                 Toggle("Show the frame rate", isOn: $state.showFrameRate)
-                Picker("Frame rate limit", selection: $state.frameLimit) {
-                    Text("Uncapped").tag(0)
-                    Text("30").tag(30)
-                    Text("24").tag(24)
-                    Text("20").tag(20)
-                }
-                Text("Tempest 3000 plays faster the faster it draws, so the limit also sets the pace of the game. Uncapped, it runs ahead of the original in quiet moments.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-            Section("Tempest 3000") {
-                Toggle("Skip the “controller configuration has changed” screen", isOn: $state.skipControllerMessage)
-                Toggle("Keep high scores", isOn: $state.keepHighScores)
-                Text("The original forgot its high scores when it was switched off. Changes to the first setting take effect the next time the game is started.")
-                    .font(.footnote).foregroundStyle(.secondary)
-                Button("Delete High Scores…", role: .destructive) { confirmDelete = true }
-                    .confirmationDialog("Delete the kept high scores?", isPresented: $confirmDelete) {
-                        Button("Delete", role: .destructive) { state.deleteHighScores() }
-                    } message: {
-                        Text("The table goes back to the one the game starts with. This cannot be undone.")
-                    }
             }
             Section("Updates") {
                 Toggle("Check for updates when nagori3k opens", isOn: $state.checkForUpdates)
@@ -63,14 +43,29 @@ struct GameSettings: View {
     }
 }
 
-/// Everything about how the game is controlled: the analogue inputs, then
-/// which button does what.
-struct ControlsTab: View {
+/// Options that reach one game only. Another game's go below, under a title of their own.
+struct PerGameSettings: View {
     @EnvironmentObject var state: AppState
+    @State private var confirmDelete = false
 
     var body: some View {
         Form {
-            Section("Analogue control") {
+            Section {
+                Picker("Frame rate limit", selection: $state.frameLimit) {
+                    Text("Uncapped").tag(0)
+                    Text("30").tag(30)
+                    Text("24").tag(24)
+                    Text("20").tag(20)
+                }
+                Text("Tempest 3000 plays faster the faster it draws, so the limit also sets the pace of the game. Uncapped, it runs ahead of the original in quiet moments. Other games always run with no limit.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            } header: {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Tempest 3000").font(.title2.bold())
+                    Text("Speed")
+                }
+            }
+            Section("Steering") {
                 Toggle("Turn the claw with the left stick", isOn: $state.stickEnabled)
                 Toggle("Turn the claw with the triggers (L2 left, R2 right)", isOn: $state.triggersSteer)
                 LabeledContent("Sensitivity") {
@@ -97,9 +92,32 @@ struct ControlsTab: View {
                 }
                 .disabled(!state.stickEnabled && !state.triggersSteer)
                 Toggle("Reverse direction", isOn: $state.stickReversed).disabled(!state.stickEnabled && !state.triggersSteer)
-                Text("The stick and the triggers drive a weighted flywheel, like the knob on the arcade Tempest: the heavier it is, the longer the claw keeps moving after you let go. The harder a trigger is squeezed, the faster the claw turns; with this on, the triggers stop pressing the buttons they are mapped to. The d-pad always works as well. T3K sets the game’s own response with no flywheel (sensitivity 100%, weight 0%); Nagori sets the feel this app was tuned to (140%, 100%).")
+                Text("The stick and the triggers drive a weighted flywheel, like the knob on the arcade Tempest: the heavier it is, the longer the claw keeps moving after you let go. The harder a trigger is squeezed, the faster the claw turns; with this on, the triggers stop pressing the buttons they are mapped to. The d-pad always works as well. In other games the triggers are buttons. T3K sets the game’s own response with no flywheel (sensitivity 100%, weight 0%); Nagori sets the feel this app was tuned to (140%, 100%).")
                     .font(.footnote).foregroundStyle(.secondary)
             }
+            Section("Start and high scores") {
+                Toggle("Skip the “controller configuration has changed” screen", isOn: $state.skipControllerMessage)
+                Toggle("Keep high scores", isOn: $state.keepHighScores)
+                Text("The original forgot its high scores when it was switched off. Changes to the first setting take effect the next time the game is started.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                Button("Delete High Scores…", role: .destructive) { confirmDelete = true }
+                    .confirmationDialog("Delete the kept high scores?", isPresented: $confirmDelete) {
+                        Button("Delete", role: .destructive) { state.deleteHighScores() }
+                    } message: {
+                        Text("The table goes back to the one the game starts with. This cannot be undone.")
+                    }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+/// Which button does what.
+struct ControlsTab: View {
+    @EnvironmentObject var state: AppState
+
+    var body: some View {
+        Form {
             Section("Buttons") {
                 ControlSettings()
             }
@@ -147,7 +165,7 @@ struct ControlSettings: View {
                     }
                 }
             }
-            Text("Click a box, then press the button or key to use. Escape cancels. With trigger steering on, L2 and R2 turn the claw and do not press the buttons shown for them here.")
+            Text("Click a box, then press the button or key to use. Escape cancels. In Tempest 3000 with trigger steering on (Per Game), L2 and R2 turn the claw and do not press the buttons shown for them here.")
                 .font(.footnote).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

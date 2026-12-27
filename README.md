@@ -49,7 +49,7 @@ charge. The same goes for choosing your starting level.
 
 ## Two ways to feel the claw: T3K and Nagori
 
-Under Options, Controls, there are two sliders, Sensitivity and Weight, and
+Under Options, Per Game, there are two sliders, Sensitivity and Weight, and
 two buttons that set them both.
 
 | | Sensitivity | Weight | What it is |
@@ -156,8 +156,9 @@ has:
   faster (worth trying), scanlines, a
   frame rate limit (uncapped, 30, 24 or 20), stretching the 4:3 picture to fill a wide
   screen (off unless you ask), and Tempest 3000's high scores;
-- button remapping for controller and keyboard, on a Controls tab with
-  the analogue settings.
+- button remapping for controller and keyboard, on a Controls tab, and a
+  Per Game tab with what is for Tempest 3000 only: the frame rate limit,
+  the steering and the high scores.
 
 It needs macOS 14 or later on an Apple silicon Mac. It is built by
 `./build.sh` into `build/nagori3k.app`, signed for the Mac it was built on

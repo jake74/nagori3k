@@ -151,20 +151,29 @@ class Settings(context: Context) {
         prefs.edit().remove("padMapping").apply()
     }
 
+    /**
+     * The game being started or played is Tempest 3000. The Per Game options
+     * count for that game only; set this, then apply(), before a game loads.
+     */
+    var isTempest by mutableStateOf(false)
+    /** The triggers turn the claw. In any other game they are buttons. */
+    val triggersTurn: Boolean get() = triggersSteer && isTempest
+
     /** Everything the core is told, in its own option names. */
     fun apply() {
         // The triggers go through the same flywheel as the stick, so either one needs it.
         // The on-screen stick goes the same way as a controller's, so it needs the analogue mode too.
-        Native.setOption("nuance_controller", if (stickEnabled || triggersSteer || touchControls != "never") "analog stick" else "d-pad only")
+        Native.setOption("nuance_controller", if (isTempest && (stickEnabled || triggersSteer || touchControls != "never")) "analog stick" else "d-pad only")
         Native.setOption("nuance_spinner_sensitivity", "$stickSensitivity%")
         Native.setOption("nuance_spinner_inertia", "$stickWeight%")
         Native.setOption("nuance_spinner_invert", if (stickReversed) "reversed" else "normal")
         Native.setOption("nuance_scanlines", if (scanlines) "enabled" else "disabled")
-        Native.setOption("nuance_max_fps", if (frameLimit > 0) "$frameLimit" else "unlimited")
+        // Other games get no limit: Merlin Racing hangs on its first screens with any.
+        Native.setOption("nuance_max_fps", if (isTempest && frameLimit > 0) "$frameLimit" else "unlimited")
         Native.setOption("nuance_skip_controller_message", if (skipControllerMessage) "enabled" else "disabled")
         Native.setOption("nuance_t3k_high_scores", if (keepHighScores) "keep" else "do not keep")
         Native.setOption("nuance_mpe_threads", if (processorThreads) "enabled" else "disabled")
-        Native.setOption("nuance_mpe_speed", "$processorSpeed%")
+        Native.setOption("nuance_mpe_speed", if (isTempest) "$processorSpeed%" else "100%")
         Native.setStretch(stretch)
         Native.setShowFps(showFrameRate)
     }

@@ -9,8 +9,8 @@ this up next. The detailed history is in
 ## What works
 
 - **Mac app** (`mac/App`, built by `./build.sh` into `build/nagori3k.app`):
-  library with cover art, play in a window or full screen, Options in two
-  tabs (Game, Controls), controller and keyboard mapping, analogue stick
+  library with cover art, play in a window or full screen, Options in three
+  tabs (Game, Controls, Per Game), controller and keyboard mapping, analogue stick
   and trigger steering, frame rate limit and counter, stretch, high scores
   kept. macOS 14 or later, Apple silicon.
 - **Android app** (`android/`, `./build-native.sh` then
@@ -77,6 +77,12 @@ this up next. The detailed history is in
      24 closest to a real NUON, from memory; videos of consoles suggest 16-18
      on average. To be checked against a real console, then made automatic
      for Tempest 3000 only.
+   - **Per Game tab (2026-12-27), all three apps.** Speed, frame rate limit,
+     steering, controller message and high scores sit in a Tempest 3000 block
+     and count for that game only; it is known by the name on the disc. Every
+     other game runs at 1x with no limit, has the plain d-pad controller, and
+     its triggers are buttons. This also ends Merlin Racing hanging on its
+     first screens, which any limit caused.
    - Console pace (60% speed, ignores the frame rate limit) has not been
      played by hand.
    - Merlin Racing does not get past its first screens with any frame rate

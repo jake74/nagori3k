@@ -71,9 +71,6 @@ class MainActivity : ComponentActivity() {
     var touchView: TouchControlsView? = null
     /** Whether the on-screen controls are showing over the game. */
     var touchShown by mutableStateOf(false)
-    /** The game being played is Tempest 3000, the only one that uses a spinner. */
-    var wantsSpinner by mutableStateOf(false)
-        private set
     private var startHeld = false
     private var selectHeld = false
 
@@ -177,21 +174,23 @@ class MainActivity : ComponentActivity() {
 
     fun play(game: Game) {
         if (playing != null || starting != null || !startCore()) return
-        settings.apply()
         message = null
         starting = game.title
         // Off the main thread: the disc image may be on slow or remote storage,
         // and Android closes an app whose screen stops answering for too long.
         lifecycleScope.launch {
-            val (loaded, spinner) = withContext(Dispatchers.IO) {
+            val isTempest = withContext(Dispatchers.IO) {
                 // The core outlives this screen. If Android made the screen afresh
                 // while a game was loaded, that game is still there and would
                 // refuse a second one, so it is let go first (nothing, usually).
                 Native.unloadGame()
-                Pair(Native.loadGame(game.file.path), game.isTempest3000())
+                game.isTempest3000()
             }
+            // The core reads some of the options only while it loads a game.
+            settings.isTempest = isTempest
+            settings.apply()
+            val loaded = withContext(Dispatchers.IO) { Native.loadGame(game.file.path) }
             starting = null
-            wantsSpinner = spinner
             if (loaded) started(game)
             else {
                 message = "${game.title} could not be started."
@@ -371,7 +370,7 @@ class MainActivity : ComponentActivity() {
     /** Presses or releases every NUON button mapped to this controller button. */
     private fun press(keyCode: Int, down: Boolean, up: Boolean): Boolean {
         // With trigger steering on, the triggers turn the claw and are not buttons.
-        if (settings.triggersSteer && (keyCode == KeyEvent.KEYCODE_BUTTON_L2 || keyCode == KeyEvent.KEYCODE_BUTTON_R2)) return true
+        if (settings.triggersTurn && (keyCode == KeyEvent.KEYCODE_BUTTON_L2 || keyCode == KeyEvent.KEYCODE_BUTTON_R2)) return true
         var used = false
         settings.padMapping.forEachIndexed { button, mapped ->
             if (mapped == keyCode) {
@@ -390,11 +389,11 @@ class MainActivity : ComponentActivity() {
             // Stick drift is not use: only a real push (or a trigger) hides the touch controls.
             if (settings.touchControls == "auto" && maxOf(abs(event.getAxisValue(MotionEvent.AXIS_X)), abs(event.getAxisValue(MotionEvent.AXIS_Y)), left, right) > 0.3f) hideTouch("controller")
             var turn = if (settings.stickEnabled) event.getAxisValue(MotionEvent.AXIS_X) else 0f
-            if (settings.triggersSteer) turn += right - left
+            if (settings.triggersTurn) turn += right - left
             Native.setStick(turn.coerceIn(-1f, 1f), event.getAxisValue(MotionEvent.AXIS_Y))
 
             // Triggers that only report as axes still work as buttons when they are not steering.
-            if (!settings.triggersSteer) {
+            if (!settings.triggersTurn) {
                 setTriggerButton(0, KeyEvent.KEYCODE_BUTTON_L2, left > 0.5f)
                 setTriggerButton(1, KeyEvent.KEYCODE_BUTTON_R2, right > 0.5f)
             }

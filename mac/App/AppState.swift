@@ -6,6 +6,17 @@ struct Game: Identifiable, Hashable {
     let url: URL
     var id: URL { url }
     var title: String { url.deletingPathExtension().lastPathComponent }
+
+    /// The one game the Per Game options are for. By the name written on the
+    /// disc, so that a renamed file is still known; a .chd is compressed and
+    /// does not show it, so there the file's name decides. As on Android and iPhone.
+    var isTempest3000: Bool {
+        if let file = try? FileHandle(forReadingFrom: url), (try? file.seek(toOffset: 16 * 2048)) != nil,
+           let sector = try? file.read(upToCount: 72), sector.count == 72, sector[1..<6] == Data("CD001".utf8) {
+            return String(decoding: sector[40..<72], as: UTF8.self).trimmingCharacters(in: .whitespaces) == "Tempest (NUON)"
+        }
+        return title.lowercased().filter { $0.isLetter || $0.isNumber }.contains("tempest3000")
+    }
 }
 
 let nuonButtonNames = ["Up", "Down", "Left", "Right", "A", "B", "Start", "NUON", "L", "R", "C Up", "C Left", "C Down", "C Right"]
@@ -57,6 +68,8 @@ final class AppState: ObservableObject {
 
     private let defaults = UserDefaults.standard
     private var coreStarted = false
+    /// The game being played is Tempest 3000: the Per Game options count for that game only.
+    private var isTempest = false
 
     static let supportDirectory: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -111,9 +124,9 @@ final class AppState: ObservableObject {
     func applyOptions() {
         func set(_ key: String, _ value: String) { NagoriGameView.setOption(key, value: value) }
         // The triggers go through the same flywheel as the stick, so either one needs it.
-        set("nuance_controller", (stickEnabled || triggersSteer) ? "analog stick" : "d-pad only")
+        set("nuance_controller", isTempest && (stickEnabled || triggersSteer) ? "analog stick" : "d-pad only")
         NagoriGameView.setStickSteers(stickEnabled)
-        NagoriGameView.setTriggersSteer(triggersSteer)
+        NagoriGameView.setTriggersSteer(triggersSteer && isTempest) // buttons in any other game
         set("nuance_spinner_sensitivity", "\(Int(stickSensitivity))%")
         set("nuance_spinner_inertia", "\(Int(stickWeight))%")
         set("nuance_spinner_invert", stickReversed ? "reversed" : "normal")
@@ -121,7 +134,8 @@ final class AppState: ObservableObject {
         NagoriGameView.setStretchToFill(stretchToFill)
         NagoriGameView.setShowsFrameRate(showFrameRate)
         NagoriGameView.setStretchOnlyTo16by9InFullScreen(stretchTo16by9)
-        set("nuance_max_fps", frameLimit > 0 ? "\(frameLimit)" : "unlimited")
+        // Other games get no limit: Merlin Racing hangs on its first screens with any.
+        set("nuance_max_fps", isTempest && frameLimit > 0 ? "\(frameLimit)" : "unlimited")
         set("nuance_skip_controller_message", skipControllerMessage ? "enabled" : "disabled")
         set("nuance_t3k_high_scores", keepHighScores ? "keep" : "do not keep")
     }
@@ -202,6 +216,7 @@ final class AppState: ObservableObject {
 
     func play(_ game: Game) {
         guard startCoreIfNeeded() else { return }
+        isTempest = game.isTempest3000
         applyOptions()
         loadError = nil
         playing = game

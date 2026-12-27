@@ -90,7 +90,7 @@ fun GameScreen(app: MainActivity) {
         // brings them back ("auto") or opens the menu ("never").
         if (app.touchShown) AndroidView(
             factory = { TouchControlsView(it, app) },
-            update = { it.autoFire = app.settings.autoFire; it.spinner = app.wantsSpinner && app.settings.touchSpinner },
+            update = { it.autoFire = app.settings.autoFire; it.spinner = app.settings.isTempest && app.settings.touchSpinner },
             modifier = Modifier.fillMaxSize())
         else Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { app.onGameTap() } })
     }
@@ -222,6 +222,8 @@ fun SettingsScreen(app: MainActivity, onDone: () -> Unit) {
             FilterChip(selected = tab == "game", onClick = { tab = "game" }, label = { Text("Game") })
             Spacer(Modifier.width(8.dp))
             FilterChip(selected = tab == "controls", onClick = { tab = "controls" }, label = { Text("Controls") })
+            Spacer(Modifier.width(8.dp))
+            FilterChip(selected = tab == "perGame", onClick = { tab = "perGame" }, label = { Text("Per Game") })
             Spacer(Modifier.width(24.dp))
             Button(onClick = { app.capturing = -1; onDone() }) { Text("Done") }
         }
@@ -232,28 +234,10 @@ fun SettingsScreen(app: MainActivity, onDone: () -> Unit) {
                 Toggle("Stretch to fill the screen", s.stretch) { s.set("stretchToFill", it) }
                 Note("The game draws a 4:3 picture and has no widescreen mode. Stretched, it fills the screen up to 16:9, and everything is wider than it should be.")
                 Toggle("Show the frame rate", s.showFrameRate) { s.set("showFrameRate", it) }
-                Text("Frame rate limit", modifier = Modifier.padding(top = 14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((label, value) in listOf("Uncapped" to 0, "30" to 30, "24" to 24, "20" to 20))
-                        FilterChip(selected = s.frameLimit == value, enabled = s.processorSpeed >= 100, onClick = { s.set("frameLimit", value) }, label = { Text(label) })
-                }
-                Note(if (s.processorSpeed >= 100) "Tempest 3000 plays faster the faster it draws, so the limit also sets the pace of the game."
-                     else "Not used with Console pace, below: the speed of the processors sets the pace instead.")
 
                 Heading("Experiment")
                 Toggle("Run the four processors at the same time", s.processorThreads) { s.set("processorThreads", it) }
-                Text("Speed of the processors", modifier = Modifier.padding(top = 14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((label, value) in listOf("Console pace" to 60, "1×" to 100, "1.5×" to 150, "2×" to 200))
-                        FilterChip(selected = s.processorSpeed == value, onClick = { s.set("processorSpeed", value) }, label = { Text(label) })
-                }
-                Note("Busy scenes slow down because the NUON itself was too slow for them. Both together, the switch and 1.5×, should keep them at full speed, but may have faults of their own. If the game is then too fast, set the frame rate limit above to 24 or 20. Console pace is for Tempest 3000: it slows the processors until the game runs about as fast as on a real NUON, slowdowns included. On most phones it needs the switch on too. Changes take effect the next time a game is started: choose Back to library, then start it again.")
-
-                Heading("Tempest 3000")
-                Toggle("Skip the “controller configuration has changed” screen", s.skipControllerMessage) { s.set("skipControllerMessage", it) }
-                Toggle("Keep high scores", s.keepHighScores) { s.set("keepHighScores", it) }
-                Note("The original forgot its high scores when it was switched off. Enter your initials with the d-pad, not the stick.")
-                OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.padding(top = 8.dp)) { Text("Delete high scores…") }
+                Note("Busy scenes slow down because the NUON itself was too slow for them, and on some phones the app is too. This helps, in every game, but may have faults of its own. It takes effect the next time a game is started: choose Back to library, then start it again.")
 
                 Heading("Updates")
                 Toggle("Check for updates when nagori3k opens", s.checkForUpdates) { s.set("checkForUpdates", it) }
@@ -265,8 +249,25 @@ fun SettingsScreen(app: MainActivity, onDone: () -> Unit) {
                     OutlinedButton(onClick = { app.updates.checkNow() }, enabled = !app.updates.checking) { Text("Check now") }
                 }
                 Note("Once a day nagori3k asks GitHub whether a newer release exists. Nothing about you is sent, and nothing is downloaded: you are only told, and the link is yours to follow.")
-            } else {
-                Heading("Analogue control")
+            } else if (tab == "perGame") {
+                // Options that reach one game only. Another game's go below, under a heading of their own.
+                Heading("Tempest 3000")
+                Subheading("Speed")
+                Text("Speed of the processors", modifier = Modifier.padding(top = 14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((label, value) in listOf("Console pace" to 60, "1×" to 100, "1.5×" to 150, "2×" to 200))
+                        FilterChip(selected = s.processorSpeed == value, onClick = { s.set("processorSpeed", value) }, label = { Text(label) })
+                }
+                Text("Frame rate limit", modifier = Modifier.padding(top = 14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((label, value) in listOf("Uncapped" to 0, "30" to 30, "24" to 24, "20" to 20))
+                        FilterChip(selected = s.frameLimit == value, enabled = s.processorSpeed >= 100, onClick = { s.set("frameLimit", value) }, label = { Text(label) })
+                }
+                Note(if (s.processorSpeed >= 100) "Tempest 3000 plays faster the faster it draws, so the limit also sets the pace of the game."
+                     else "Not used with Console pace: the speed of the processors sets the pace instead.")
+                Note("Console pace slows the processors until the game runs about as fast as on a real NUON, slowdowns included. On most phones it needs the four processors at the same time too (Game tab), and so do 1.5× and 2×, which keep busy scenes at full speed. If the game is then too fast, set the limit to 24 or 20. A new speed takes effect the next time the game is started: choose Back to library, then start it again. Other games always run at 1× with no limit.")
+
+                Subheading("Steering")
                 Toggle("Turn the claw with the left stick", s.stickEnabled) { s.set("stickEnabled", it) }
                 Toggle("Turn the claw with the triggers (L2 left, R2 right)", s.triggersSteer) { s.set("triggersSteer", it) }
                 SliderRow("Sensitivity", s.stickSensitivity, 10..400, 10) { s.set("stickSensitivity", it) }
@@ -280,8 +281,16 @@ fun SettingsScreen(app: MainActivity, onDone: () -> Unit) {
                     OutlinedButton(onClick = { s.set("stickSensitivity", 140); s.set("stickWeight", 100) }) { Text("Nagori") }
                 }
                 Toggle("Reverse direction", s.stickReversed) { s.set("stickReversed", it) }
-                Note("The stick and the triggers drive a weighted flywheel, like the knob on the arcade Tempest: the heavier it is, the longer the claw keeps moving after you let go. The d-pad always works as well. T3K sets the game’s own response with no flywheel (sensitivity 100%, weight 0%); Nagori sets the feel this app was tuned to (140%, 100%).")
+                Note("The stick and the triggers drive a weighted flywheel, like the knob on the arcade Tempest: the heavier it is, the longer the claw keeps moving after you let go. The d-pad always works as well. T3K sets the game’s own response with no flywheel (sensitivity 100%, weight 0%); Nagori sets the feel this app was tuned to (140%, 100%). In other games the triggers are buttons.")
+                Toggle("Steer with the spinner on the screen", s.touchSpinner) { s.set("touchSpinner", it) }
+                Note("Put a thumb down anywhere on the left half of the screen and move it left or right: the claw turns that way for as long as you hold it there, faster the further you go, and turning back takes effect at once. The spinner on screen goes where your thumb does. Sensitivity and Weight above apply as they do to a controller’s stick. Switched off, there is a larger d-pad in its place, and L and R buttons, as in other games.")
 
+                Subheading("Start and high scores")
+                Toggle("Skip the “controller configuration has changed” screen", s.skipControllerMessage) { s.set("skipControllerMessage", it) }
+                Toggle("Keep high scores", s.keepHighScores) { s.set("keepHighScores", it) }
+                Note("The original forgot its high scores when it was switched off. Enter your initials with the d-pad, not the stick.")
+                OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.padding(top = 8.dp)) { Text("Delete high scores…") }
+            } else {
                 Heading("Touch controls")
                 Text("Show touch controls", modifier = Modifier.padding(top = 6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -289,8 +298,6 @@ fun SettingsScreen(app: MainActivity, onDone: () -> Unit) {
                         FilterChip(selected = s.touchControls == value, onClick = { s.set("touchControls", value) }, label = { Text(label) })
                 }
                 Note("Auto shows them when no controller is in use, and hides them as soon as a controller is.")
-                Toggle("Steer Tempest 3000 with the spinner", s.touchSpinner) { s.set("touchSpinner", it) }
-                Note("Put a thumb down anywhere on the left half of the screen and move it left or right: the claw turns that way for as long as you hold it there, faster the further you go, and turning back takes effect at once. The spinner on screen goes where your thumb does. Sensitivity and Weight above apply as they do to a controller’s stick. Other games do not use a spinner: they get a larger d-pad in its place, and L and R buttons, as Tempest 3000 does with this switched off.")
                 Toggle("Auto-fire", s.autoFire) { s.set("autoFire", it) }
 
                 // Not Heading(): its rule fills the width, which in a row left the
@@ -310,7 +317,7 @@ fun SettingsScreen(app: MainActivity, onDone: () -> Unit) {
                         }
                     }
                 }
-                Note("Tap a box, then press the controller button to use. With trigger steering on, L2 and R2 turn the claw and do not press the buttons shown for them here.")
+                Note("Tap a box, then press the controller button to use. In Tempest 3000 with trigger steering on (Per Game), L2 and R2 turn the claw and do not press the buttons shown for them here.")
             }
             Spacer(Modifier.height(32.dp))
         }
@@ -324,6 +331,10 @@ fun SettingsScreen(app: MainActivity, onDone: () -> Unit) {
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
     )
 }
+
+/** A part of one game's options, under the game's Heading. */
+@Composable
+fun Subheading(text: String) = Text(text, Modifier.padding(top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall)
 
 @Composable
 fun Heading(text: String) {
