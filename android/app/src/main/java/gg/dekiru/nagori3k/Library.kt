@@ -11,6 +11,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -18,6 +19,24 @@ import java.net.URLEncoder
 /** One playable file in the library. */
 data class Game(val file: File) {
     val title: String get() = file.nameWithoutExtension
+
+    /**
+     * The one game that wants the spinner. By the name written on the disc, so
+     * that a renamed file is still known. A .chd is compressed and does not
+     * show it: there the file's name decides. Reads the file: not for the main thread.
+     */
+    fun isTempest3000(): Boolean {
+        val label = runCatching { volumeLabel() }.getOrNull()
+        return if (label != null) label == "Tempest (NUON)" else BoxArt.key(title).contains("tempest3000")
+    }
+
+    /** The volume label of a plain ISO 9660 image: 32 letters, 40 bytes into sector 16. */
+    private fun volumeLabel(): String? = RandomAccessFile(file, "r").use {
+        val sector = ByteArray(72)
+        it.seek(16 * 2048L)
+        it.readFully(sector)
+        if (String(sector, 1, 5, Charsets.US_ASCII) == "CD001") String(sector, 40, 32, Charsets.US_ASCII).trim() else null
+    }
 }
 
 /**

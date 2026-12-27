@@ -71,6 +71,9 @@ class MainActivity : ComponentActivity() {
     var touchView: TouchControlsView? = null
     /** Whether the on-screen controls are showing over the game. */
     var touchShown by mutableStateOf(false)
+    /** The game being played is Tempest 3000, the only one that uses a spinner. */
+    var wantsSpinner by mutableStateOf(false)
+        private set
     private var startHeld = false
     private var selectHeld = false
 
@@ -180,14 +183,15 @@ class MainActivity : ComponentActivity() {
         // Off the main thread: the disc image may be on slow or remote storage,
         // and Android closes an app whose screen stops answering for too long.
         lifecycleScope.launch {
-            val loaded = withContext(Dispatchers.IO) {
+            val (loaded, spinner) = withContext(Dispatchers.IO) {
                 // The core outlives this screen. If Android made the screen afresh
                 // while a game was loaded, that game is still there and would
                 // refuse a second one, so it is let go first (nothing, usually).
                 Native.unloadGame()
-                Native.loadGame(game.file.path)
+                Pair(Native.loadGame(game.file.path), game.isTempest3000())
             }
             starting = null
+            wantsSpinner = spinner
             if (loaded) started(game)
             else {
                 message = "${game.title} could not be started."

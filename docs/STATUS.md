@@ -114,8 +114,10 @@ a knob (`Native.addSpinner`, still there, unused); Jake found the claw
 stopped after every stroke and playing took endless swipes. Buttons (A, B,
 Start, Menu) are one list in the file; the d-pad is separate.
 Settings keys: `touchControls` ("auto", "always", "never"), `autoFire`,
-and `touchSpinner` (on by default; off for games with no use for a
-spinner: no knob, no steering, and the d-pad takes the knob's place).
+and `touchSpinner` (on by default). Only Tempest 3000 gets the spinner
+(`Game.isTempest3000`, by the disc's label; Jake, 2026-12-26). Other games, and
+Tempest 3000 with the setting off, get no knob, no steering, the d-pad in
+the knob's place, and L and R (`otherGames` in the button list).
 After the thumb lifts, the drawn knob runs down by the Weight (`knobKeep`,
 the core flywheel's curve).
 Auto shows the controls when no controller is connected, hides them on a

@@ -110,8 +110,8 @@ of the way while you steer. There is an auto-fire switch for long games.
 
 The controls appear when no controller is in use and step aside the moment
 you pick one up. Under Options, Controls, Touch controls, you can keep them
-always or never, and switch the spinner off: other NUON games have no use
-for one, and the d-pad then takes its place.
+always or never. Only Tempest 3000 gets the spinner; other NUON games have no
+use for one, and get a larger d-pad in its place, with L and R buttons.
 
 This has been played on one tablet. It has not been tried on a phone.
 

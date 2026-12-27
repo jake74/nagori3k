@@ -65,13 +65,17 @@ private const val MENU = 14
  * A button on screen. `code` is a NUON button index (see nuonButtonNames), or MENU.
  * (cx, cy) is the centre in dp from the anchor corner, towards the screen's inside.
  */
-private class TouchButton(val code: Int, val label: String, val anchor: Anchor, val cx: Float, val cy: Float, val w: Float, val h: Float, val round: Boolean)
+private class TouchButton(val code: Int, val label: String, val anchor: Anchor, val cx: Float, val cy: Float, val w: Float, val h: Float, val round: Boolean,
+    /** Only when there is no spinner: Tempest 3000 is played without it. */
+    val otherGames: Boolean = false)
 
 /** The one list to add buttons to. */
 private val touchButtons = listOf(
     TouchButton(Native.A, "A", Anchor.BOTTOM_RIGHT, 100f, 100f, 96f, 96f, true),
     TouchButton(Native.B, "B", Anchor.BOTTOM_RIGHT, 196f, 164f, 72f, 72f, true),
     TouchButton(Native.START, "START", Anchor.TOP_RIGHT, 54f, 34f, 76f, 34f, false),
+    TouchButton(Native.L, "L", Anchor.TOP_LEFT, 54f, 104f, 76f, 44f, false, otherGames = true),
+    TouchButton(Native.R, "R", Anchor.TOP_RIGHT, 54f, 104f, 76f, 44f, false, otherGames = true),
     TouchButton(MENU, "", Anchor.TOP_LEFT, 38f, 34f, 44f, 44f, false),
 )
 /** The share of the knob's width that its inner circle takes. */
@@ -142,7 +146,7 @@ class TouchControlsView(context: Context, private val app: MainActivity) : View(
 
     /**
      * Steer with the spinner. It is how Tempest 3000 wants to be played, and
-     * no use to most other games: switched off, the knob goes, the left of
+     * no use to other games: switched off (as it is for them), the knob goes, the left of
      * the screen stops steering, and the d-pad takes the knob's place, full size.
      */
     var spinner = true
@@ -278,6 +282,7 @@ class TouchControlsView(context: Context, private val app: MainActivity) : View(
         var mask = 0
         val slop = SLOP_DP * density
         touchButtons.forEachIndexed { i, b ->
+            if (b.otherGames && spinner) return@forEachIndexed
             val r = rects[i]
             val hit = if (b.round) hypot(x - r.centerX(), y - r.centerY()) <= r.width() / 2 + slop
                 else x >= r.left - slop && x <= r.right + slop && y >= r.top - slop && y <= r.bottom + slop
@@ -458,6 +463,7 @@ class TouchControlsView(context: Context, private val app: MainActivity) : View(
         fade()
         drawing = 1f
         touchButtons.forEachIndexed { i, b ->
+            if (b.otherGames && spinner) return@forEachIndexed
             val r = rects[i]
             val pressed = sent and (1 shl b.code) != 0
             shade(pressed, 0x70, 0x18)
