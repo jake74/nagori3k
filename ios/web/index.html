@@ -12,14 +12,20 @@
   body { display: flex; align-items: center; justify-content: center; }
   /* 4:3, as large as the screen lets it be. */
   #canvas { width: min(100vw, 133.333vh); height: min(100vh, 75vw); }
+  /* Stretched: up to 16:9. */
+  .stretch #canvas { width: min(100vw, 177.778vh); height: 100vh; }
   /* What the notch and the home bar leave free, for touch.js to measure. */
   #safe { position: fixed; top: env(safe-area-inset-top); right: env(safe-area-inset-right); bottom: env(safe-area-inset-bottom); left: env(safe-area-inset-left); }
+  /* The game's own frame rate, beside START. */
+  #rate { position: fixed; top: env(safe-area-inset-top); right: calc(env(safe-area-inset-right) + 104px); padding: 2px 5px; background: #000; color: #fff; font: 600 15px ui-monospace, monospace; }
+  #rate:empty { display: none; }
   #controls svg { position: fixed; top: 0; left: 0; will-change: transform, opacity; font-family: -apple-system, sans-serif; }
 </style>
 </head>
 <body>
 <canvas id="canvas" width="720" height="480"></canvas>
 <div id="safe"></div>
+<div id="rate" aria-hidden="true"></div>
 <div id="controls" aria-hidden="true"></div>
 <script src="touch.js"></script>
 <script src="game.js"></script>

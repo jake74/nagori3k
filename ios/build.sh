@@ -18,9 +18,13 @@ emcmake cmake -S "$ROOT/core" -B "$ROOT/build/wasm" -G Ninja -DCMAKE_BUILD_TYPE=
 
 rm -rf "$P"; mkdir -p "$P/core" "$P/Assets.xcassets/AppIcon.appiconset"
 cp -R "$HERE/App" "$HERE/UITests" "$HERE/web" "$HERE/project.yml" "$P"
-# For tests only: fingers that a launch argument moves (UITests/touches.js).
-[ -z "$TEST_TOUCHES" ] || { cat "$HERE/UITests/touches.js" >> "$P/web/game.js"; echo "WITH TEST TOUCHES, not for use"; }
-rm "$P/UITests/touches.js"
+# For tests only: fingers and a controller that a test moves (UITests/touches.js, TestController.swift).
+if [ -n "$TEST_TOUCHES" ]; then
+  cat "$HERE/UITests/touches.js" >> "$P/web/game.js"; cp "$HERE/UITests/TestController.swift" "$P/App"
+  sed -i '' 's/SWIFT_ACTIVE_COMPILATION_CONDITIONS: ""/SWIFT_ACTIVE_COMPILATION_CONDITIONS: TEST_INPUT/' "$P/project.yml"
+  echo "WITH TEST INPUT, not for use"
+fi
+rm "$P/UITests/touches.js" "$P/UITests/TestController.swift"
 cp "$ROOT/build/wasm/nuance_wasm.js" "$ROOT/build/wasm/nuance_wasm.wasm" "$P/core"
 # One picture of 1024 points without transparency, which going through JPEG takes away.
 sips -s format jpeg -s formatOptions 100 -z 1024 1024 "$ROOT/art/nagori3k.png" --out "$OUT/icon.jpg" >/dev/null

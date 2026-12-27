@@ -5,6 +5,9 @@ import WebKit
 /// page leaves free for it and the pause menu over both.
 struct GameView: View {
     @ObservedObject var session: GameSession
+    @ObservedObject var controllers: Controllers
+    @ObservedObject var settings: Settings
+    let options: () -> OptionsView
 
     var body: some View {
         ZStack {
@@ -12,8 +15,8 @@ struct GameView: View {
             switch session.phase {
             case .starting:
                 ProgressView("Starting…").controlSize(.large)
-                pauseButton
-            case .running: pauseButton
+                overGame
+            case .running: overGame
             case .pausing, .paused: menu
             }
         }
@@ -21,6 +24,17 @@ struct GameView: View {
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .defersSystemGestures(on: .all) // a thumb near the edge is playing
+        .sheet(isPresented: $session.isShowingOptions, content: options)
+    }
+
+    /// The pause button goes with the controls on the screen; without them the whole screen is one.
+    @ViewBuilder private var overGame: some View {
+        if session.isTouchShown { pauseButton } else {
+            Button { session.tapped() } label: { Color.clear.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .ignoresSafeArea()
+                .accessibilityLabel(settings.touchControls == .never ? "Pause" : "Show the touch controls")
+        }
     }
 
     // The app's own rather than the page's, so that there is a way out of a page
@@ -32,20 +46,45 @@ struct GameView: View {
             .position(x: 38, y: 34)
     }
 
+    @Environment(\.dynamicTypeSize) private var textSize
+
     private var menu: some View {
         ZStack {
             Color.black.opacity(0.7).ignoresSafeArea()
-            VStack(spacing: 14) {
-                Text("Paused").font(.title2)
-                Button { session.resume() } label: { Text("Continue").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent)
-                Button { session.leaveGame() } label: { Text("Back to library").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
-                if let problem = session.saveProblem { Text(problem).font(.footnote).foregroundStyle(.orange).multilineTextAlignment(.center) }
+            // Large letters need more room than there is: then it scrolls, along with the controller's choice.
+            ViewThatFits(in: .vertical) {
+                menuLines
+                ScrollViewReader { reader in
+                    ScrollView { menuLines }.onChange(of: session.choice) { withAnimation { reader.scrollTo(session.choice, anchor: .center) } }
+                }
             }
-            .controlSize(.large)
-            .padding(24)
-            .frame(width: 300)
+            .frame(width: textSize.isAccessibilitySize ? 520 : 320)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
         }
+    }
+
+    private var menuLines: some View {
+        VStack(spacing: 14) {
+            Text("Paused").font(.title2)
+            choice(.resume, "Continue") { session.resume() }.buttonStyle(.borderedProminent)
+            choice(.options, "Options") { session.isShowingOptions = true }.buttonStyle(.bordered)
+            choice(.leave, "Back to library") { session.leaveGame() }.buttonStyle(.bordered)
+            if let problem = session.saveProblem { Text(problem).font(.footnote).foregroundStyle(.orange) }
+            if controllers.name != nil {
+                Text("On the controller: \(controllers.hasSelect ? "Start and Select together open" : "holding Menu for a second opens") this menu, the d-pad and A choose, B continues.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .controlSize(.large)
+        .padding(24)
+    }
+
+    /// A line of the menu, with a ring round it when the controller is on it.
+    private func choice(_ choice: GameSession.Choice, _ title: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) { Text(title).frame(maxWidth: .infinity) }
+            .overlay { if session.choice == choice { Capsule().strokeBorder(.white, lineWidth: 3).padding(-4) } }
+            .id(GameSession.Choice?.some(choice))
     }
 }
 

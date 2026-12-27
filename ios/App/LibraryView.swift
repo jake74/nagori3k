@@ -4,8 +4,10 @@ struct LibraryView: View {
     @ObservedObject var library: Library
     @ObservedObject var art: BoxArt
     let play: (Game) -> Void
+    let options: () -> OptionsView
 
     @State private var isChoosing = false
+    @State private var isShowingOptions = false
     @State private var toDelete: Game?
     private let device = UIDevice.current.localizedModel // "iPhone", "iPad"
 
@@ -17,11 +19,13 @@ struct LibraryView: View {
             .navigationTitle("nagori3k")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                Button { isChoosing = true } label: { Label("Add a game", systemImage: "plus") }
+                ToolbarItem(placement: .topBarLeading) { Button { isShowingOptions = true } label: { Label("Options", systemImage: "gearshape") } }
+                ToolbarItem { Button { isChoosing = true } label: { Label("Add a game", systemImage: "plus") } }
             }
             .safeAreaInset(edge: .top) { if let message = library.message { notice(message) } }
         }
         .overlay { if let adding = library.adding { progress(adding) } }
+        .sheet(isPresented: $isShowingOptions, content: options)
         .fileImporter(isPresented: $isChoosing, allowedContentTypes: Library.types) { result in
             switch result {
             case .success(let url): library.add(url)

@@ -24,6 +24,14 @@ struct Saves {
         return found
     }
 
+    /// Every game's kept high scores: only Tempest 3000 has any.
+    static func deleteHighScores() throws {
+        guard FileManager.default.fileExists(atPath: folder.path) else { return }
+        for file in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) where file.pathExtension == "hiscores" {
+            try FileManager.default.removeItem(at: file)
+        }
+    }
+
     /// `name` comes from the page and is only compared, never used as a path.
     func store(_ name: String, _ data: Data) throws {
         guard let (kind, most) = Self.kinds.first(where: { "game." + $0.key == name }), !data.isEmpty, data.count <= most else {

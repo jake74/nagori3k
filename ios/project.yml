@@ -21,6 +21,8 @@ targets:
         # The library is the Documents folder, "nagori3k" in the Files app.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
+        GCSupportsControllerUserInteraction: true
+        GCSupportedGameControllers: [{ ProfileName: ExtendedGamepad }]
         # The game's page comes from a server inside the app.
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
         # The app narrows this to landscape while a game is on, which an iPad
@@ -29,6 +31,7 @@ targets:
         UIRequiresFullScreen: true
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: gg.dekiru.nagori3k
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: "" # build.sh fills it in for a test build
       SWIFT_VERSION: "5.0"
       TARGETED_DEVICE_FAMILY: "1,2"
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

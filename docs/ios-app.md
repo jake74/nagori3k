@@ -26,13 +26,16 @@ xcrun devicectl device install app --device <id> build/ios/dd/Build/Products/Rel
 | `App/NagoriApp.swift` | the app, and landscape while a game is on |
 | `App/Library.swift`, `LibraryView.swift` | the games in Documents; adding and deleting; the grid |
 | `App/BoxArt.swift` | cover art, by the Mac and Android apps' rule |
-| `App/Timing.swift` | **processor speed and frame limit for each game: change them here, nowhere else**; below it the same for the controls: spinner or not, sensitivity, weight |
+| `App/Timing.swift` | **the default processor speed and frame limit for each game: change them here, nowhere else** |
+| `App/Settings.swift`, `OptionsView.swift` | every setting with its default, and the screen for them |
+| `App/Controllers.swift` | game controllers: mapping, steering, the pause menu |
 | `App/GameSession.swift`, `GameView.swift` | one run of one game: web view, pausing, saves; the pause menu |
 | `App/GameServer.swift` | the server on 127.0.0.1 that the page comes from |
 | `App/Saves.swift` | the saves on disk |
 | `App/Automation.swift` | launch arguments for measured runs; does nothing without them |
 | `web/` | the page: `game.js` (canvas, sound, handing over saves) and `touch.js` (the controls) |
 | `UITests/`, `test.sh` | goes through the app by its buttons, in the simulator |
+| `test-scores.sh` | deletes the high scores in every way, in the simulator, and looks at the file |
 | `test-touch.sh` | compares `touch.js` with Android's `TouchControls.kt` |
 
 - **A game's life.** Tapping a tile makes a `GameSession`: it reads the game's
@@ -71,14 +74,58 @@ xcrun devicectl device install app --device <id> build/ios/dd/Build/Products/Rel
 - **Other games** than Tempest 3000 get the d-pad in the knob's place and L and
   R under Pause and START. A `.chd` whose name does not give Tempest away gets these too.
 
-For the next stage: a controller writes the same words as `sendInput` in
-`web/game.js`, and options belong beside `Timing.of` and `Controls.of`.
+### Options
+
+- **Defaults.** A setting is stored only once the player has chosen it. So a new
+  number in `Timing.swift` reaches everyone who has not chosen another; the chip
+  "Default (…)" goes back to that.
+- **Sound in Silent Mode is on by default.** The game is heard through the page's
+  audio session (`navigator.audioSession.type`), not the app's: WebKit's default
+  is `ambient`, which the ring switch silences. Both are set from the one option.
+  `playback` also stops other apps' music.
+- **The timing settings are for Tempest 3000 only.** Every other game gets
+  `Timing.otherGames`, whatever is chosen: Merlin Racing hangs with any limit.
+- **1.5× and 2× are not offered**, unlike on Android. They ask 81 and 108 million
+  packets a second of each thread; an iPhone 15 Pro does about 55.
+- **During play** the app calls `nuanceSet` in the page with what changed, the
+  page calls `nuance_host_option` in the core's host, and the core takes one
+  change with each frame. Only the speed and "Skip the controller configuration
+  screen" wait for the next start, and the screen says so.
+- **Deleting high scores** removes the file, then tells the core "erase" and,
+  one frame later, "keep" again. Until the core has taken both, the page and the
+  app pass on no scores, so the old table cannot come back. A game that plays on
+  then stores its own first table; no file and that table are the same thing.
+- **Scanlines** are the core's CRT shader, drawn at 720 by 480 and enlarged
+  afterwards, as in the Mac and Android apps. Off by default, applied live.
+
+### Controllers
+
+- GameController in the app is the only reader, for play, the menu and the
+  mapping. Changes go to the page with `nuancePad`: a button at once, the stick
+  when the call before has been answered. The page keeps touch and controller
+  apart and writes both together, so neither lets go of what the other holds.
+- The buttons, the default mapping, steering with the triggers and Auto, Always
+  and Never are Android's. As there, the stick and the triggers turn a claw only
+  in Tempest 3000; in other games the triggers are buttons.
+- Start and Select together pause. A controller without a Select button pauses
+  by holding Menu for a second. In the menu the d-pad or stick and A choose, B
+  goes on. The Options screen is for a finger; B closes it.
+- **What iOS keeps:** the Home button (PS, Xbox) is the system's; if a press
+  does reach the app it pauses. iOS also keeps long and double presses of some
+  buttons for screenshots and recordings; the app switches that off for Menu and
+  Select while a game is on (`preferredSystemGestureState`), and on again after.
+- What is held when the game goes on, such as the A that chose Continue, is not
+  passed on until it has been let go. Pausing, leaving and a controller that goes
+  away let go of everything; if it was in use, the game pauses.
+- The Simulator always reports a controller of its own, "Gamepad": the app ignores
+  it there.
 
 ### Changed in the core
 
 - `nuance_pause_now` also writes changed saves out.
 - The flash memory file is written whole beside the old one and renamed, so the
   page (or a crash) never finds half of it. All builds get this.
+- The host for the page takes changed options during play (`nuance_host_option`).
 - `.chd` images work in the WebAssembly build (`HostFile` in `discimage.cpp`).
 - `pre.js` puts `Module.nuanceSaves` in `/saves`; `FS` is exported to the page.
 
@@ -99,7 +146,12 @@ leaves pictures in `build/ios/shots`.
 XCTest has one finger and a phone has none, so `TEST_TOUCHES=1 ios/build.sh`
 makes a build with `UITests/touches.js` added to the page: fingers by game
 frame, `-env "NUANCE_TOUCHES=530-560:250,250>340,250;540-550:-159,-121"`.
-A normal build does not contain it. `testPauseWhileSteering` runs without it too, but then
+It also adds `UITests/TestController.swift`, one of Apple's writable controller
+objects, pressed by notifications (listed in the file): `xcrun simctl spawn <id>
+notifyutil -p gg.dekiru.nagori3k.test.a.1`. That tries everything from the
+GameController framework on, but not Bluetooth, a real controller's own buttons
+or what iOS does with them. A normal build contains neither, and there
+`testController` is skipped. `testPauseWhileSteering` runs without it too, but then
 shows nothing about steering; what the claw did is in the log
 (`NUANCE_T3K_TRACE`), which nothing checks by itself. Two arguments for runs that
 should leave nothing behind: `-option "nuance_t3k_high_scores=do not keep"`,
@@ -130,15 +182,33 @@ Touch controls, the same day:
 | iPhone, 5 minutes | the script of the table above, pressed by touches, with a thumb moving the knob all the time: 22.9, 23.8, 23.6, 23.9, 23.7 game frames/s by minute |
 | iPhone, steering | six rounds of 66 s, only the 163 seconds in which the claw moved: 23.3 by touches, 22.8 with the same strokes from the core's script and the controls idle. No second with silence in the sound; heat 2 of 3 |
 
+Options and controllers, 2026-12-27, **in the simulator only**, with the test controller:
+
+| | |
+|---|---|
+| In a level | frame limit from none to 24 while playing: 30 to 60, then 23.9 game frames/s; reversed steering, weight 0 (the claw stops at once) and A moved to X all at once after Continue |
+| Touch and controller | A held on the controller and START by a finger: both reach the game, and each is let go by itself |
+| Pause, unplug | Start and Select, d-pad and A through the menu, B out of Options and the menu; unplugged with A held: paused, touch controls back, A up |
+| Trip of a button | 0.1 to 0.3 ms from the app to the memory the core reads. iPhone 15 Pro, 117 changes a second: about 1 ms or less |
+| High scores deleted | in the library, in the pause menu then back, in the pause menu then on: no file twice, the game's own table the third time |
+| Merlin Racing | with 60% and a limit of 20 chosen for Tempest 3000: started at 100% without a limit |
+| Screens | iPhone and iPad, both ways up, normal and the largest text |
+| The core | as fast as before the change under node (730 to 736 game frames in 40 s, both); the native one builds and plays 60 s |
+
+On an iPhone 15 Pro, 90 s of title screen and demo left alone: 20.3 game frames/s
+before the controllers and Options, 20.1 with them, no second with silence.
+Silent Mode was tried by ear, with the option on and off. With scanlines the game
+felt no slower, but there is no clean measurement.
+
 `test.sh` once stood still for two minutes at every step from the fifth round:
 XCTest waited for an animation it thought unfinished, while the app was idle and
 answered every tap. It passed the other three times; the cause was not found.
 
 ## Not done, not known
 
-- Game controllers and an Options screen: next.
-- The touch controls have not been played by hand on a phone: the runs above
-  used made-up fingers there, and one real finger's worth in the simulator.
+- One Bluetooth controller has been played with, on an iPhone: it works, and
+  disconnecting it pauses. Home, the screenshot gestures and a controller without
+  Select are open.
 - No save states: a game that iOS ends is lost, apart from the saved scores.
 - Pausing with the screen locked, in a phone call or for longer than two minutes
   away was not tried. Nor was leaving the phone short of memory.

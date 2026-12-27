@@ -8,24 +8,35 @@ struct NagoriApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if let session = state.session { GameView(session: session) } else { LibraryView(library: state.library, art: state.art, play: state.play) }
+                if let session = state.session { GameView(session: session, controllers: state.controllers, settings: state.settings, options: options) } else { LibraryView(library: state.library, art: state.art, play: state.play, options: options) }
             }
             .preferredColorScheme(.dark)
             .task { await Automation.perform(state) }
         }
     }
+
+    private func options() -> OptionsView { OptionsView(settings: state.settings, controllers: state.controllers, deleteHighScores: state.deleteHighScores) }
 }
 
 @MainActor
 final class AppState: ObservableObject {
-    @Published private(set) var session: GameSession?
-    let library = Library(), art = BoxArt()
+    @Published private(set) var session: GameSession? { didSet { controllers.session = session } }
+    let library = Library(), art = BoxArt(), settings = Settings()
+    let controllers: Controllers
+
+    init() {
+        controllers = Controllers(settings: settings)
+        settings.onChange = { [weak self] in self?.session?.settingsChanged() }
+        #if TEST_INPUT
+        TestController.start()
+        #endif
+    }
 
     func play(_ game: Game) {
         guard session == nil else { return }
         library.message = nil
         do {
-            let session = try GameSession(game)
+            let session = try GameSession(game, settings: settings, controllers: controllers)
             session.onEnd = { [weak self] message in
                 self?.session = nil
                 self?.library.message = message
@@ -34,6 +45,11 @@ final class AppState: ObservableObject {
             AppDelegate.turn(.landscape)
             self.session = session
         } catch { library.message = "The saves of \(game.title) could not be read, so it was not started. \(error.localizedDescription)" }
+    }
+
+    func deleteHighScores() throws {
+        try Saves.deleteHighScores()
+        session?.eraseHighScores()
     }
 }
 

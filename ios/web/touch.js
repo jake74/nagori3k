@@ -50,7 +50,7 @@ function knobKeep(weight)
   return 0.94 + 0.035 * (1 - (1 - t) * (1 - t));
 }
 
-// given: { spinner, weight, knob: [x, y] or null }. put(buttons, stick) is told of
+// given: { spinner, weight, autoFire, shown, knob: [x, y] or null }. put(buttons, stick) is told of
 // every change, in the core's joypad bits and -1 to 1; placed(x, y) where the knob was left.
 function TouchControls(given, put, placed)
 {
@@ -169,7 +169,7 @@ function TouchControls(given, put, placed)
 
   // --- Touch: one track for each finger ---
 
-  var tracks = {}, spinId = null, held = 0, stick = 0, bDead = false;
+  var tracks = {}, spinId = null, held = 0, stick = 0, bStopped = false, bHidden = !given.shown;
   var dpadBackAt = 0;
   // The d-pad is for menus: while a thumb steers, and for a moment after, it is put away.
   function dpadAway() { return spinId !== null || performance.now() < dpadBackAt; }
@@ -228,6 +228,7 @@ function TouchControls(given, put, placed)
   {
     var want = 0;
     for(var id in tracks) if(tracks[id].kind === CTRL) want |= tracks[id].mask;
+    if(given.autoFire && !bStopped && !bHidden) want |= buttons[0].bit;
     if(want === held) return;
     var changed = want ^ held;
     held = want;
@@ -254,12 +255,13 @@ function TouchControls(given, put, placed)
     setStick(0); updateHeld(); draw();
   }
 
+  var ended = new AbortController();
   function listen(name, act)
   {
     document.addEventListener(name, function(event) {
       event.preventDefault();
-      if(!bDead) { act(event); updateHeld(); }
-    }, { passive: false });
+      if(!bStopped && !bHidden) { act(event); updateHeld(); }
+    }, { passive: false, signal: ended.signal });
   }
   listen('touchstart', function(e) { Array.from(e.changedTouches).forEach(down); });
   listen('touchmove', function(e) { Array.from(e.touches).forEach(moved); }); // all: a resting finger may have lost its button
@@ -307,11 +309,18 @@ function TouchControls(given, put, placed)
     if(bFading || knobRate !== 0) draw();
   }
 
+  var holder = document.getElementById('controls'), watch = new ResizeObserver(layout);
   layout();
-  new ResizeObserver(layout).observe(document.getElementById('safe'));
-  window.addEventListener('resize', layout);
+  watch.observe(document.getElementById('safe'));
+  window.addEventListener('resize', layout, { signal: ended.signal });
+  holder.style.display = bHidden ? 'none' : '';
+  updateHeld();
 
   // For a pause: everything is let go of, and fingers still down count for nothing afterwards.
-  this.stop = function() { letGo(); bDead = true; };
-  this.go = function() { bDead = false; };
+  this.stop = function() { bStopped = true; letGo(); };
+  this.go = function() { bStopped = false; updateHeld(); };
+  // Put away while a controller is in use.
+  this.show = function(bShown) { bHidden = !bShown; holder.style.display = bShown ? '' : 'none'; letGo(); };
+  // For good, before another set takes their place.
+  this.end = function() { this.stop(); ended.abort(); watch.disconnect(); holder.textContent = ''; };
 }

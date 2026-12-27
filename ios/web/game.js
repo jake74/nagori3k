@@ -2,7 +2,7 @@
 // threads of its own (core/tools/wasm/host.cpp) and draws on the canvas itself.
 // This thread plays the sound the core leaves in a ring of shared memory,
 // starts the controls on the screen (touch.js), and hands changed saves to the
-// app. The app calls nuancePause and nuanceResume.
+// app. The app calls the functions whose names begin with "nuance".
 //
 // Told to the app: "running", "paused", "failed", "save" (name, data), "knob" (x,y), "log"
 // and, if config.report is set, "stat" once a second.
@@ -11,11 +11,12 @@
 var app = window.webkit.messageHandlers.app;
 function tell(kind, text) { app.postMessage({ kind: kind, text: text || '' }); }
 
-// config.json, from the app: { game, options: [], env: {}, saves: { name: base64 }, controls: {}, volume, report }
+// config.json, from the app: { game, options: [], env: {}, saves: { name: base64 }, controls: {},
+//   stretch, showRate, soundInSilentMode, volume, report }
 var config = null;
 
 // Offsets in the Shared structure of host.cpp.
-var BUTTONS = 0, STATE = 1, AUDIO_WRITE = 2, AUDIO_READ = 3, RETRO_FRAMES = 4, GAME_FRAMES = 5, AUDIO_LOST = 6, RING_FRAMES = 7, PAUSE = 8, PAUSED = 9, STICK_X = 10, RING = 64;
+var BUTTONS = 0, STATE = 1, AUDIO_WRITE = 2, AUDIO_READ = 3, RETRO_FRAMES = 4, GAME_FRAMES = 5, AUDIO_LOST = 6, RING_FRAMES = 7, PAUSE = 8, PAUSED = 9, STICK_X = 10, OPTIONS_WAITING = 12, RING = 64;
 var shared = 0; // address, once the core is up
 
 // Fresh views each time: the memory may have grown since the last look.
@@ -25,8 +26,16 @@ function words() { return new Int32Array(Module.wasmMemory.buffer, shared, 16); 
 
 var audio = null, audioSilence = 0, audioPlayed = 0, audioPeak = 0, bPrimed = false;
 
+// WebKit's own choice for a page like this one is "ambient", which Silent Mode silences.
+function setSoundType()
+{
+  if(navigator.audioSession) navigator.audioSession.type = config.soundInSilentMode ? 'playback' : 'ambient';
+  tell('log', 'page: audio session ' + (navigator.audioSession ? navigator.audioSession.type : 'missing'));
+}
+
 function startAudio()
 {
+  setSoundType();
   audio = new AudioContext({ sampleRate: 32000, latencyHint: 'interactive' });
   var node = audio.createScriptProcessor(1024, 0, 2), gain = audio.createGain();
   gain.gain.value = config.volume;
@@ -64,7 +73,9 @@ var saved = {}; // name: the time of the version the app has
 function sendSaves()
 {
   if(!shared) return;
+  if(bErasing && !Atomics.load(words(), OPTIONS_WAITING)) bErasing = false;
   Module.FS.readdir('/saves').forEach(function(name) {
+    if(bErasing && /\.hiscores$/.test(name)) return;
     // The core writes to a .tmp and renames it, so any other file is whole.
     if(name[0] === '.' || /\.tmp$/.test(name)) return;
     var time = Module.FS.stat('/saves/' + name).mtime.getTime();
@@ -105,16 +116,87 @@ function nuanceResume()
   if(shared) Atomics.store(words(), PAUSE, 0);
 }
 
-// --- The controls on the screen (touch.js) ---
+// --- Input: the controls on the screen (touch.js) and the controller, whose
+// state the app sends. Each has its own, so neither lets go of what the other holds. ---
 
-var controls = null, input = [0, 0]; // the buttons held, the stick
+var controls = null, touch = { buttons: 0, stick: 0 }, pad = { buttons: 0, stick: 0 }, padTrips = [];
 
-function sendInput(buttons, stick)
+function sendInput()
 {
-  input = [buttons, stick];
   if(!shared) return;
-  Atomics.store(words(), BUTTONS, buttons);
-  Atomics.store(words(), STICK_X, Math.trunc(stick * 32767));
+  Atomics.store(words(), BUTTONS, touch.buttons | pad.buttons);
+  Atomics.store(words(), STICK_X, Math.trunc((Math.abs(pad.stick) > Math.abs(touch.stick) ? pad.stick : touch.stick) * 32767));
+}
+
+// From the app. sentAt (in seconds since 1970) only for a run that is being measured.
+function nuancePad(buttons, stick, sentAt)
+{
+  pad.buttons = buttons; pad.stick = stick;
+  sendInput();
+  if(sentAt) padTrips.push(performance.timeOrigin + performance.now() - sentAt * 1000);
+}
+
+function nuanceTouch(bShown)
+{
+  config.controls.shown = bShown;
+  if(controls) controls.show(bShown);
+}
+
+function makeControls()
+{
+  if(controls) controls.end();
+  controls = new TouchControls(config.controls, function(buttons, stick) { touch.buttons = buttons; touch.stick = stick; sendInput(); }, function(x, y) {
+    config.controls.knob = [x, y];
+    tell('knob', x.toFixed(1) + ',' + y.toFixed(1));
+  });
+  if(bPause) controls.stop();
+}
+
+// --- Options, at the start and when they are changed ---
+
+var optionsAhead = [], bErasing = false, rateTimer = 0;
+
+function showPicture()
+{
+  document.body.className = config.stretch ? 'stretch' : '';
+  var rate = document.getElementById('rate'), lastFrames = 0, lastTime = 0;
+  rate.textContent = '';
+  clearInterval(rateTimer); rateTimer = 0;
+  if(config.showRate) rateTimer = setInterval(function() {
+    if(!shared || bPause) { lastTime = 0; return; }
+    var frames = words()[GAME_FRAMES], now = performance.now();
+    if(lastTime) rate.textContent = Math.round((frames - lastFrames) * 1000 / (now - lastTime));
+    lastFrames = frames; lastTime = now;
+  }, 500);
+}
+
+function setOption(text)
+{
+  if(!shared) { optionsAhead.push(text); return; } // the core is on its way
+  var at = Module._nuance_host_option_text(), bytes = new TextEncoder().encode(text + '\0');
+  new Uint8Array(Module.wasmMemory.buffer, at, 256).set(bytes.subarray(0, 256));
+  Module._nuance_host_option();
+}
+
+// given: { options: [], controls: {}, stretch, showRate, soundInSilentMode }, the options only those that changed.
+function nuanceSet(given)
+{
+  given.options.forEach(setOption);
+  config.stretch = given.stretch; config.showRate = given.showRate;
+  if(config.soundInSilentMode !== given.soundInSilentMode) { config.soundInSilentMode = given.soundInSilentMode; setSoundType(); }
+  showPicture();
+  var old = JSON.stringify(config.controls);
+  for(var name in given.controls) config.controls[name] = given.controls[name];
+  if(controls && JSON.stringify(config.controls) !== old) makeControls();
+}
+
+// The app has deleted its high scores. The core gives the game its own table
+// back when it next runs; until then the old file is not to be sent again.
+function nuanceErase(after)
+{
+  bErasing = true;
+  setOption('nuance_t3k_high_scores=erase');
+  setOption('nuance_t3k_high_scores=' + after);
 }
 
 // --- Once a second: saves, and the figures if they are asked for ---
@@ -135,6 +217,12 @@ function second()
       ' fps, sound (peak ' + audioPeak + ') played ' + rate('played').toFixed(0) + '/s silence ' + rate('silence').toFixed(0) + '/s lost ' + (s.lost - last.lost) +
       ', game frame ' + s.game + ', memory ' + (Module.wasmMemory.buffer.byteLength >> 20) + ' MB');
     audioPeak = 0;
+    if(padTrips.length)
+    {
+      padTrips.sort(function(a, b) { return a - b; });
+      tell('stat', 'controller: ' + padTrips.length + ' changes, ms from the app to the memory: median ' + padTrips[padTrips.length >> 1].toFixed(2) + ', 95% ' + padTrips[Math.floor(padTrips.length * 0.95)].toFixed(2) + ', most ' + padTrips[padTrips.length - 1].toFixed(2));
+      padTrips = [];
+    }
   }
   last = s;
 }
@@ -150,7 +238,8 @@ var Module = {
   onAbort: function(what) { failed('aborted: ' + what); },
   onRuntimeInitialized: function() {
     shared = Module._nuance_host_shared();
-    sendInput(input[0], input[1]);
+    sendInput();
+    optionsAhead.forEach(setOption);
     if(bPause) Atomics.store(words(), PAUSE, 1); // asked while the core was on its way
     for(var name in Module.nuanceSaves) saved[name] = Module.FS.stat('/saves/' + name).mtime.getTime();
     began = performance.now();
@@ -172,8 +261,8 @@ fetch('config.json').then(function(r) { return r.json(); }).then(function(given)
   Module.nuanceEnv = config.env;
   Module.nuanceSaves = {};
   for(var name in config.saves) Module.nuanceSaves[name] = Uint8Array.from(atob(config.saves[name]), function(c) { return c.charCodeAt(0); });
-  controls = new TouchControls(config.controls, sendInput, function(x, y) { tell('knob', x.toFixed(1) + ',' + y.toFixed(1)); });
-  if(bPause) controls.stop();
+  makeControls();
+  showPicture();
   startAudio();
   var script = document.createElement('script');
   script.src = 'nuance_wasm.js';

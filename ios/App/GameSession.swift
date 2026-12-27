@@ -17,44 +17,34 @@ final class GameSession: NSObject, ObservableObject, WKScriptMessageHandler, WKN
     /// Called once, when it is over. With a message if that was not asked for.
     var onEnd: (String?) -> Void = { _ in }
 
+    /// The controls on the screen are showing. In Auto they go while a controller is in use.
+    @Published private(set) var isTouchShown = true
+    /// Over the paused game, by a controller: which line of the menu it is on.
+    enum Choice: Int, CaseIterable { case resume, options, leave }
+    @Published private(set) var choice: Choice?
+    @Published var isShowingOptions = false
+
+    let isTempest: Bool
+
+    private let settings: Settings, controllers: Controllers
     private let saves: Saves
-    private let site: GameServer.Site
+    private var site: GameServer.Site = [:]
     private var server: GameServer?, port: UInt16 = 0, serving = 0
     private var grace = UIBackgroundTaskIdentifier.invalid
     private var observers: [NSObjectProtocol] = []
     private var isAway = false, isStill = false, isOver = false
     private var hasStarted = false          // the core has run, so there is a game to lose
     private var endedWhileAway = false, mustReload = false
+    private var coreHas: [String: String] = [:] // the options as last told
+    private var isErasing = false
 
     /// Throws if the game has saves that cannot be read.
-    init(_ game: Game) throws {
+    init(_ game: Game, settings: Settings, controllers: Controllers) throws {
         self.game = game
+        self.settings = settings
+        self.controllers = controllers
+        isTempest = game.isTempest3000
         saves = Saves(title: game.title)
-
-        // The core names its saves after the image, so in the page every image is "game".
-        let disc = "/disc/game." + game.url.pathExtension.lowercased()
-        // Of an option given twice the core takes the first.
-        let options = (Automation.run?.options ?? []) + Timing.of(game).coreOptions + Controls.of(game).coreOptions + ["nuance_skip_controller_message=enabled"]
-        Automation.note("app", "\(game.title): \(options.joined(separator: " "))")
-        let config: [String: Any] = [
-            "game": disc,
-            "options": options,
-            "env": ["NUANCE_ARM64_JIT": "1"].merging(Automation.run?.env ?? [:]) { $1 },
-            "saves": try saves.load().mapValues { $0.base64EncodedString() },
-            "controls": Controls.of(game).forPage,
-            "volume": Automation.run?.volume ?? 1,
-            "report": Automation.run != nil,
-        ]
-        let resources = Bundle.main.bundleURL
-        site = [
-            "/": .file(resources.appending(path: "web/index.html")),
-            "/game.js": .file(resources.appending(path: "web/game.js")),
-            "/touch.js": .file(resources.appending(path: "web/touch.js")),
-            "/nuance_wasm.js": .file(resources.appending(path: "core/nuance_wasm.js")),
-            "/nuance_wasm.wasm": .file(resources.appending(path: "core/nuance_wasm.wasm")),
-            "/config.json": .data(try JSONSerialization.data(withJSONObject: config)),
-            disc: .file(game.url),
-        ]
 
         let web = WKWebViewConfiguration()
         web.websiteDataStore = .nonPersistent() // the page keeps nothing of its own
@@ -62,6 +52,8 @@ final class GameSession: NSObject, ObservableObject, WKScriptMessageHandler, WKN
         web.allowsInlineMediaPlayback = true
         view = WKWebView(frame: .zero, configuration: web)
         super.init()
+        isTouchShown = settings.touchControls == .always || (settings.touchControls == .auto && controllers.name == nil)
+        try makeSite()
         web.userContentController.add(self, name: "app")
         view.navigationDelegate = self
         view.isOpaque = false
@@ -69,7 +61,7 @@ final class GameSession: NSObject, ObservableObject, WKScriptMessageHandler, WKN
         view.scrollView.isScrollEnabled = false
         view.scrollView.contentInsetAdjustmentBehavior = .never
 
-        try? AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers)
+        setSoundCategory()
         try? AVAudioSession.sharedInstance().setActive(true)
         observe(UIApplication.willResignActiveNotification) { $0.leave() }
         observe(UIApplication.didEnterBackgroundNotification) { if $0.isStill { $0.closeServer() } }
@@ -81,6 +73,36 @@ final class GameSession: NSObject, ObservableObject, WKScriptMessageHandler, WKN
         observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { if let self { act(self) } }
         })
+    }
+
+    /// What the server has to give. Made again for every loading of the page: settings and saves may have changed.
+    private func makeSite() throws {
+        // The core names its saves after the image, so in the page every image is "game".
+        let disc = "/disc/game." + game.url.pathExtension.lowercased()
+        coreHas = settings.coreOptions(isTempest: isTempest)
+        // Of an option given twice the core takes the first.
+        let options = (Automation.run?.options ?? []) + coreHas.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
+        Automation.note("app", "\(game.title): \(options.joined(separator: " "))")
+        var config: [String: Any] = [
+            "game": disc,
+            "options": options,
+            "env": ["NUANCE_ARM64_JIT": "1"].merging(Automation.run?.env ?? [:]) { $1 },
+            "saves": try saves.load().mapValues { $0.base64EncodedString() },
+            "volume": Automation.run?.volume ?? 1,
+            "report": Automation.run != nil,
+        ]
+        config.merge(forPage) { $1 }
+        config["controls"] = settings.forTouch(isTempest: isTempest).merging(["knob": settings.knob ?? NSNull(), "shown": isTouchShown]) { $1 }
+        let resources = Bundle.main.bundleURL
+        site = [
+            "/": .file(resources.appending(path: "web/index.html")),
+            "/game.js": .file(resources.appending(path: "web/game.js")),
+            "/touch.js": .file(resources.appending(path: "web/touch.js")),
+            "/nuance_wasm.js": .file(resources.appending(path: "core/nuance_wasm.js")),
+            "/nuance_wasm.wasm": .file(resources.appending(path: "core/nuance_wasm.wasm")),
+            "/config.json": .data(try JSONSerialization.data(withJSONObject: config)),
+            disc: .file(game.url),
+        ]
     }
 
     private func begin() {
@@ -127,7 +149,9 @@ final class GameSession: NSObject, ObservableObject, WKScriptMessageHandler, WKN
 
     /// The page answers "paused" once the core stands still and its saves have been sent.
     func pause() {
+        guard !isOver else { return }
         if phase != .paused { phase = .pausing }
+        controllers.release()
         UIApplication.shared.isIdleTimerDisabled = false
         view.evaluateJavaScript("nuancePause()") { [weak self] _, error in
             // The page is not there yet. It is loaded again when it is wanted.
@@ -139,9 +163,19 @@ final class GameSession: NSObject, ObservableObject, WKScriptMessageHandler, WKN
         guard phase == .paused || phase == .pausing, !isAway else { return }
         isStill = false
         UIApplication.shared.isIdleTimerDisabled = true
-        if mustReload { mustReload = false; closeServer(); begin(); return }
+        choice = nil
+        // The mode may have been changed in Options; Auto leaves things as they are.
+        if settings.touchControls != .auto { showTouch(settings.touchControls == .always) }
+        if mustReload {
+            mustReload = false
+            closeServer()
+            do { try makeSite() } catch { end("The saves of \(game.title) could not be read. \(error.localizedDescription)"); return }
+            begin()
+            return
+        }
         phase = hasStarted ? .running : .starting
         view.evaluateJavaScript("nuanceResume()")
+        controllers.goOn()
     }
 
     private func stoodStill() {
@@ -150,6 +184,96 @@ final class GameSession: NSObject, ObservableObject, WKScriptMessageHandler, WKN
         isStill = true
         if UIApplication.shared.applicationState == .background { closeServer() }
         endGrace()
+    }
+
+    // MARK: Settings
+
+    private var forPage: [String: Any] { ["stretch": settings.stretch, "showRate": settings.showFrameRate, "soundInSilentMode": settings.soundInSilentMode] }
+
+    /// The page has an audio session of its own, which game.js sets the same way: that is the one the game is heard through.
+    private func setSoundCategory() {
+        try? AVAudioSession.sharedInstance().setCategory(settings.soundInSilentMode ? .playback : .ambient, options: .mixWithOthers)
+    }
+
+    /// A setting has changed, which only happens while the game is paused.
+    func settingsChanged() {
+        guard !isOver else { return }
+        setSoundCategory()
+        let options = settings.coreOptions(isTempest: isTempest)
+        let changed = options.filter { coreHas[$0.key] != $0.value }.map { "\($0.key)=\($0.value)" }
+        coreHas = options
+        tellPage("nuanceSet", forPage.merging(["options": changed, "controls": settings.forTouch(isTempest: isTempest)]) { $1 })
+    }
+
+    /// The stored file has been deleted. The core and the page still have the table, and must not send it again.
+    func eraseHighScores() {
+        guard !isOver else { return }
+        isErasing = true // what was on its way
+        tellPage("nuanceErase", settings.keepHighScores ? "keep" : "do not keep") { [weak self] in self?.isErasing = false }
+    }
+
+    /// A page that is not there yet gets it all when it is loaded again.
+    private func tellPage(_ function: String, _ value: Any, then: @escaping () -> Void = {}) {
+        guard let data = try? JSONSerialization.data(withJSONObject: value, options: .fragmentsAllowed) else { return }
+        view.evaluateJavaScript("\(function)(\(String(decoding: data, as: UTF8.self)));0") { [weak self] _, error in
+            if error != nil, let self, !self.isOver, self.phase == .paused || self.phase == .pausing { self.mustReload = true }
+            then()
+        }
+    }
+
+    private func showTouch(_ isShown: Bool) {
+        guard isShown != isTouchShown else { return }
+        isTouchShown = isShown
+        Automation.note("app", "touch controls \(isShown ? "shown" : "hidden")")
+        view.evaluateJavaScript("nuanceTouch(\(isShown))")
+    }
+
+    /// A tap on the game while the controls are not showing.
+    func tapped() { if settings.touchControls == .never { pause() } else { showTouch(true) } }
+
+    // MARK: The controller
+
+    var controllerUse: Controllers.Use {
+        if isAway || isShowingOptions || isOver { return .none }
+        return phase == .paused || phase == .pausing ? .menu : .play
+    }
+
+    func controllerUsed() { if settings.touchControls == .auto { showTouch(false) } }
+
+    func controllerGone(wasInUse: Bool) {
+        if settings.touchControls == .auto { showTouch(true) }
+        if wasInUse, controllerUse == .play { pause() }
+    }
+
+    func moveChoice(_ by: Int) { choice = choice.map { Choice(rawValue: min(max($0.rawValue + by, 0), Choice.allCases.count - 1))! } ?? .resume }
+
+    func takeChoice() {
+        switch choice ?? .resume {
+        case .resume: resume()
+        case .options: isShowingOptions = true
+        case .leave: leaveGame()
+        }
+    }
+
+    private var padWord: (buttons: Int32, stick: Double) = (0, 0), padSent: (buttons: Int32, stick: Double) = (0, 0), padCalls = 0
+
+    /// Only changes go to the page: buttons at once, the stick when the call before has been answered.
+    func sendPad(_ buttons: Int32, _ stick: Double) {
+        let isPress = buttons != padWord.buttons
+        padWord = (buttons, stick)
+        if isPress || padCalls == 0 { passPad() }
+    }
+
+    private func passPad() {
+        guard padWord != padSent, !isOver else { return }
+        padSent = padWord
+        padCalls += 1
+        let time = Automation.run == nil ? "" : ",\(Date().timeIntervalSince1970)"
+        view.evaluateJavaScript("nuancePad(\(padWord.buttons),\(padWord.stick)\(time))") { [weak self] _, _ in
+            guard let self else { return }
+            padCalls -= 1
+            if padCalls == 0 { passPad() }
+        }
     }
 
     // On the way out the game is stopped and all drawing finished before iOS
@@ -207,6 +331,7 @@ final class GameSession: NSObject, ObservableObject, WKScriptMessageHandler, WKN
         view.navigationDelegate = nil
         view.configuration.userContentController.removeAllScriptMessageHandlers() // it holds on to this object
         view.removeFromSuperview()
+        isShowingOptions = false
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         onEnd(message)
     }
@@ -220,8 +345,13 @@ final class GameSession: NSObject, ObservableObject, WKScriptMessageHandler, WKN
         case "running":
             hasStarted = true
             if phase == .starting { phase = .running }
+            // What changed while there was no page to tell.
+            view.evaluateJavaScript("nuanceTouch(\(isTouchShown))")
+            padSent = (0, 0)
+            passPad()
         case "paused": stoodStill()
         case "failed": end("\(game.title) could not be started. Is it a NUON disc image?")
+        case "save" where isErasing && text.hasSuffix(".hiscores"): break
         case "save":
             do {
                 guard let data = (body["data"] as? String).flatMap({ Data(base64Encoded: $0) }) else { throw CocoaError(.fileWriteUnknown) }
@@ -233,7 +363,7 @@ final class GameSession: NSObject, ObservableObject, WKScriptMessageHandler, WKN
             }
         case "knob":
             let place = text.split(separator: ",").compactMap { Double($0) }
-            if place.count == 2, place.allSatisfy({ (0...10000).contains($0) }) { Controls.knob = place }
+            if place.count == 2, place.allSatisfy({ (0...10000).contains($0) }) { settings.knob = place }
         default: break
         }
     }

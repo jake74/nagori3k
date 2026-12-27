@@ -114,6 +114,184 @@ final class UITests: XCTestCase {
         shot("after-pause")
     }
 
+    /// Presses the test controller (TestController.swift; needs a build with TEST_TOUCHES).
+    func pad(_ events: String...) {
+        for event in events {
+            CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName("gg.dekiru.nagori3k.test." + event as CFString), nil, nil, true)
+            usleep(150_000)
+        }
+    }
+
+    func option(_ name: String) -> XCUIElement { app.buttons[name] }
+    /// Moves the list a little at a time: a real swipe jumps over rows, or closes the sheet.
+    func scroll(_ by: Double) {
+        let from = app.collectionViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.13, dy: by > 0 ? 0.4 : 0.85))
+        from.press(forDuration: 0.01, thenDragTo: from.withOffset(CGVector(dx: 0, dy: by)), withVelocity: .slow, thenHoldForDuration: 0.3)
+    }
+    /// Scrolls the options down until it can be tapped, clear of the edge.
+    func find(_ element: XCUIElement) -> XCUIElement {
+        let list = app.collectionViews.firstMatch.frame
+        for _ in 0..<120 where !(element.exists && element.isHittable && element.frame.maxY < list.maxY - 20) { scroll(-120) }
+        XCTAssert(element.exists && element.isHittable, "\(element)")
+        return element
+    }
+    /// Back to the top, on the Game tab.
+    func top() {
+        app.buttons["Done"].tap()
+        XCTAssert(app.buttons["Done"].waitForNonExistence(timeout: 5))
+        app.buttons["Options"].tap()
+        XCTAssert(app.buttons["Done"].waitForExistence(timeout: 5))
+    }
+    func turnOver(_ name: String) { find(app.switches[name]).switches.firstMatch.tap() }
+
+    /// From the library, both ways up.
+    func testOptions() {
+        for (name, way) in [("portrait", UIDeviceOrientation.portrait), ("landscape", .landscapeLeft)] {
+            XCUIDevice.shared.orientation = way
+            sleep(1)
+            app.buttons["Options"].tap()
+            XCTAssert(app.buttons["Done"].waitForExistence(timeout: 5))
+            let step = -app.collectionViews.firstMatch.frame.height * 0.55
+            for page in 1...4 { shot("options-\(name)-game-\(page)"); scroll(step) }
+            top()
+            app.buttons["Controls"].tap()
+            for page in 1...8 { shot("options-\(name)-controls-\(page)"); scroll(step) }
+            app.buttons["Done"].tap()
+            XCTAssert(app.buttons["Done"].waitForNonExistence(timeout: 5))
+        }
+    }
+
+    /// A drag that starts on a choice scrolls and chooses nothing.
+    func testScrollingChoosesNothing() {
+        app.buttons["Options"].tap()
+        let chip = option("Speed of the processors, Console pace"), usual = option("Speed of the processors, Default (1×)")
+        XCTAssert(chip.waitForExistence(timeout: 5))
+        usual.tap()
+        for velocity in [XCUIGestureVelocity.slow, .default, .fast] {
+            let from = chip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            from.press(forDuration: 0.01, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -200)), withVelocity: velocity, thenHoldForDuration: 0)
+            sleep(1); top()
+            XCTAssert(find(usual).isSelected)
+        }
+        app.swipeUp(); top()
+        XCTAssert(find(usual).isSelected)
+    }
+
+    /// Choosing, and going back to the defaults; what is stored outlives the app.
+    func testOptionsAreKept() {
+        func isOn(_ name: String) -> Bool { find(option(name)).isSelected }
+        app.buttons["Options"].tap()
+        option("Speed of the processors, Default (1×)").tap() // an earlier run may have been cut short
+        option("Frame rate limit, Default (24)").tap()
+        option("Frame rate limit, 20").tap()
+        XCTAssert(isOn("Frame rate limit, 20"))
+        option("Speed of the processors, Console pace").tap()
+        XCTAssertFalse(option("Frame rate limit, 30").isEnabled)
+        shot("options-console-pace")
+        app.terminate(); app.launch()
+        app.buttons["Options"].tap()
+        XCTAssert(isOn("Speed of the processors, Console pace"))
+        option("Speed of the processors, Default (1×)").tap()
+        XCTAssert(isOn("Frame rate limit, 20"))
+        option("Frame rate limit, Default (24)").tap()
+        XCTAssert(isOn("Frame rate limit, Default (24)"))
+        sleep(2) // for it to be stored
+    }
+
+    /// During a game: the picture, the frame rate, the controls and deleting the scores, from the pause menu.
+    func testOptionsDuringPlay() {
+        tile.tap()
+        waitUntilRunning()
+        XCUIDevice.shared.orientation = .landscapeLeft // as the game is, or drags go astray on an iPad
+        sleep(3)
+        func open() { pause.tap(); XCTAssert(app.buttons["Options"].waitForExistence(timeout: 5)); app.buttons["Options"].tap(); XCTAssert(app.buttons["Done"].waitForExistence(timeout: 5)) }
+        func done() { app.buttons["Done"].tap(); XCTAssert(app.buttons["Continue"].waitForExistence(timeout: 5)); app.buttons["Continue"].tap(); XCTAssert(pause.waitForExistence(timeout: 5)); sleep(3) }
+        open()
+        turnOver("Stretch to fill the screen"); turnOver("Scanlines"); turnOver("Show the frame rate")
+        turnOver("Play sound in Silent Mode")
+        find(option("Frame rate limit, 20")).tap()
+        done(); shot("stretched-with-rate")
+        open()
+        find(option("Frame rate limit, Default (24)")).tap()
+        find(app.buttons["Delete high scores…"]).tap()
+        XCTAssert(app.alerts.buttons["Cancel"].waitForExistence(timeout: 5)); shot("delete-scores")
+        app.alerts.buttons["Delete"].tap()
+        sleep(1); top()
+        turnOver("Stretch to fill the screen"); turnOver("Scanlines"); turnOver("Show the frame rate"); turnOver("Play sound in Silent Mode"); top()
+        app.buttons["Controls"].tap()
+        turnOver("Steer Tempest 3000 with the spinner"); turnOver("Auto-fire")
+        done(); shot("no-spinner-auto-fire")
+        open()
+        app.buttons["Controls"].tap()
+        turnOver("Steer Tempest 3000 with the spinner"); turnOver("Auto-fire")
+        done(); shot("spinner-again")
+    }
+
+    // For ios/test-scores.sh, which puts a table there first and looks at the file afterwards.
+    func deleteScores() {
+        app.buttons["Options"].tap()
+        find(app.buttons["Delete high scores…"]).tap()
+        app.alerts.buttons["Delete"].tap()
+        app.buttons["Done"].tap()
+        XCTAssert(app.buttons["Done"].waitForNonExistence(timeout: 5))
+    }
+    func pauseInPlay() { tile.tap(); waitUntilRunning(); XCUIDevice.shared.orientation = .landscapeLeft; sleep(8); pause.tap(); XCTAssert(app.buttons["Continue"].waitForExistence(timeout: 5)) }
+    func leave() { app.buttons["Back to library"].tap(); XCTAssert(tile.waitForExistence(timeout: 5)) }
+
+    func testScoresKept() { pauseInPlay(); leave() }
+    func testScoresDeletedInLibrary() { deleteScores(); pauseInPlay(); leave() }
+    func testScoresDeletedThenLeft() { pauseInPlay(); deleteScores(); leave() }
+    func testScoresDeletedThenPlayed() {
+        pauseInPlay(); deleteScores()
+        app.buttons["Continue"].tap()
+        XCTAssert(pause.waitForExistence(timeout: 5)); sleep(8)
+        pause.tap(); XCTAssert(app.buttons["Continue"].waitForExistence(timeout: 5)); leave()
+    }
+
+    /// The pause menu, the mapping, the controls going and coming, and unplugging, by the test controller.
+    func testController() throws {
+        pad("connect")
+        app.buttons["Options"].tap()
+        app.buttons["Controls"].tap()
+
+        _ = find(option("Up, D-pad Up"))
+        try XCTSkipIf(app.staticTexts["No controller connected"].exists, "needs a build made with TEST_TOUCHES")
+        find(option("NUON, Select / Create")).tap()
+        shot("mapping-waits")
+        pad("l3.1", "l3.0")
+        XCTAssert(option("NUON, L3").waitForExistence(timeout: 3))
+        shot("mapping-done")
+        find(option("Reset to defaults")).tap()
+        XCTAssert(option("NUON, Select / Create").waitForExistence(timeout: 3))
+        app.buttons["Done"].tap()
+
+        tile.tap()
+        XCTAssert(app.staticTexts["Starting…"].waitForNonExistence(timeout: 20))
+        XCTAssertFalse(pause.exists)
+        sleep(2); shot("controller-playing")
+        option("Show the touch controls").tap()
+        XCTAssert(pause.waitForExistence(timeout: 3)); shot("controls-back")
+        pad("a.1", "a.0")
+        XCTAssert(pause.waitForNonExistence(timeout: 3))
+        pad("menu.1", "options.1", "menu.0", "options.0")
+        XCTAssert(app.buttons["Continue"].waitForExistence(timeout: 5))
+        pad("down.1", "down.0", "down.1", "down.0"); shot("controller-menu")
+        pad("a.1", "a.0")
+        XCTAssert(app.buttons["Done"].waitForExistence(timeout: 5))
+        sleep(1)
+        pad("b.1", "b.0")
+        XCTAssert(app.buttons["Done"].waitForNonExistence(timeout: 5))
+        pad("b.1", "b.0")
+        XCTAssert(app.buttons["Continue"].waitForNonExistence(timeout: 5))
+        sleep(1)
+        pad("a.1", "disconnect")
+        XCTAssert(app.buttons["Continue"].waitForExistence(timeout: 5))
+        app.buttons["Continue"].tap()
+        XCTAssert(pause.waitForExistence(timeout: 5)); shot("after-unplugging")
+        pad("connect", "a.0", "a.1", "a.0", "menu.1", "options.1", "menu.0", "options.0", "down.1", "down.0", "down.1", "down.0", "down.1", "down.0", "a.1", "a.0")
+        XCTAssert(tile.waitForExistence(timeout: 5))
+    }
+
     func testAddCancelAndDelete() {
         let add = app.buttons["Add a game"].firstMatch
         func choose() {
