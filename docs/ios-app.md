@@ -79,6 +79,8 @@ xcrun devicectl device install app --device <id> build/ios/dd/Build/Products/Rel
 - **Defaults.** A setting is stored only once the player has chosen it. So a new
   number in `Timing.swift` reaches everyone who has not chosen another; the chip
   "Default (…)" goes back to that.
+- **Per Game** holds what reaches one game only, in a block for each game; so
+  far Tempest 3000. The Mac and Android apps have the same tab.
 - **Sound in Silent Mode is on by default.** The game is heard through the page's
   audio session (`navigator.audioSession.type`), not the app's: WebKit's default
   is `ambient`, which the ring switch silences. Both are set from the one option.

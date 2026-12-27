@@ -12,7 +12,7 @@ struct OptionsView: View {
     @State private var isAsking = false
     @State private var problem: String?
 
-    private enum Tab: String, CaseIterable { case game = "Game", controls = "Controls" }
+    private enum Tab: String, CaseIterable { case game = "Game", controls = "Controls", perGame = "Per Game" }
 
     var body: some View {
         NavigationStack {
@@ -23,6 +23,7 @@ struct OptionsView: View {
                 switch tab {
                 case .game: game
                 case .controls: controls
+                case .perGame: tempest
                 }
             }
             .navigationTitle("Options")
@@ -55,6 +56,15 @@ struct OptionsView: View {
             Text("Games are heard even when the \(UIDevice.current.localizedModel) is silenced, and music from other apps stops. Switched off, Silent Mode silences games too, and other music can play along.")
         }
 
+        Section {} footer: { Text("nagori3k \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")").frame(maxWidth: .infinity) }
+    }
+
+    // MARK: Per game
+
+    /// Settings that reach one game only. Another game's go below, under a title of their own.
+    @ViewBuilder private var tempest: some View {
+        Section {} header: { Text("Tempest 3000").font(.title2.bold()).foregroundStyle(.primary).textCase(nil).accessibilityAddTraits(.isHeader) }
+
         let usual = Timing.tempest3000, isSlowed = settings.timing(isTempest: true).speed < 100
         Section {
             Chips("Speed of the processors", chosen: $settings.speed,
@@ -62,42 +72,17 @@ struct OptionsView: View {
             Chips("Frame rate limit", chosen: $settings.frameLimit,
                   [("Default (\(name(limit: usual.frameLimit)))", nil)] + [0, 30, 24, 20].map { (name(limit: $0), $0) })
                 .disabled(isSlowed)
-        } header: { Text("Speed of Tempest 3000") } footer: {
+        } header: { Text("Speed") } footer: {
             VStack(alignment: .leading, spacing: 8) {
                 Text(isSlowed ? "The limit is not used with Console pace: the speed of the processors sets the pace instead."
                               : "Tempest 3000 plays faster the faster it draws, so the limit also sets the pace of the game.")
                 Text("Console pace slows the processors until the game runs about as fast as on a real NUON, slowdowns included.")
                 Text("A new limit counts at once. A new speed takes effect the next time the game is started: choose Back to library, then start it again.")
                 Text("Default is what this version of the app recommends, and may change with a new one.")
-                Text("Both are for Tempest 3000 only. Other games always run at 1× with no limit.")
+                Text("Other games always run at 1× with no limit.")
             }
         }
 
-        Section {
-            Toggle("Skip the “controller configuration has changed” screen", isOn: $settings.skipControllerMessage)
-            Toggle("Keep high scores", isOn: $settings.keepHighScores)
-            Button("Delete high scores…", role: .destructive) { isAsking = true }
-                .alert("Delete the kept high scores?", isPresented: $isAsking) {
-                    Button("Delete", role: .destructive) { do { try deleteHighScores(); problem = nil } catch { problem = error.localizedDescription } }
-                } message: { Text("The table goes back to the one the game starts with. This cannot be undone.") }
-            if let problem { Text("The high scores could not be deleted: \(problem)").foregroundStyle(.orange) }
-        } header: { Text("Tempest 3000") } footer: {
-            Text("The original forgot its high scores when it was switched off. Enter your initials with the d-pad, not the stick. Changes to the first setting take effect the next time the game is started.")
-        }
-
-        Section {} footer: { Text("nagori3k \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")").frame(maxWidth: .infinity) }
-    }
-
-    /// In percent of a real NUON's. Not Android's 150 and 200: they ask 81 and 108 million packets a second
-    /// of each processor's thread, and an iPhone 15 Pro does about 55 (core/docs/wasm-port.md).
-    private static let speeds = [60, 100]
-
-    private func name(speed: Int) -> String { speed == 60 ? "Console pace" : (Double(speed) / 100).formatted(.number.precision(.fractionLength(0...2))) + "×" }
-    private func name(limit: Int) -> String { limit > 0 ? "\(limit)" : "Uncapped" }
-
-    // MARK: Controls
-
-    @ViewBuilder private var controls: some View {
         Section {
             Toggle("Turn the claw with the left stick", isOn: $settings.stickEnabled)
             Toggle("Turn the claw with the triggers (L2 left, R2 right)", isOn: $settings.triggersSteer)
@@ -113,19 +98,42 @@ struct OptionsView: View {
                 .buttonStyle(.bordered)
             }
             Toggle("Reverse direction", isOn: $settings.stickReversed)
-        } header: { Text("Analogue control") } footer: {
-            Text("The stick and the triggers drive a weighted flywheel, like the knob on the arcade Tempest: the heavier it is, the longer the claw keeps moving after you let go. The d-pad always works as well. T3K sets the game’s own response with no flywheel (sensitivity 100%, weight 0%); Nagori sets the feel this app was tuned to (140%, 100%). In other games the triggers are buttons.")
+            Toggle("Steer with the spinner on the screen", isOn: $settings.touchSpinner)
+        } header: { Text("Steering") } footer: {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("The stick and the triggers drive a weighted flywheel, like the knob on the arcade Tempest: the heavier it is, the longer the claw keeps moving after you let go. The d-pad always works as well. T3K sets the game’s own response with no flywheel (sensitivity 100%, weight 0%); Nagori sets the feel this app was tuned to (140%, 100%). In other games the triggers are buttons.")
+                Text("Put a thumb down anywhere on the left half of the screen and move it left or right: the claw turns that way for as long as you hold it there, faster the further you go, and turning back takes effect at once. The spinner on screen goes where your thumb does. Sensitivity and Weight above apply as they do to a controller’s stick. Switched off, there is a larger d-pad in its place, and L and R buttons, as in other games.")
+            }
         }
 
         Section {
+            Toggle("Skip the “controller configuration has changed” screen", isOn: $settings.skipControllerMessage)
+            Toggle("Keep high scores", isOn: $settings.keepHighScores)
+            Button("Delete high scores…", role: .destructive) { isAsking = true }
+                .alert("Delete the kept high scores?", isPresented: $isAsking) {
+                    Button("Delete", role: .destructive) { do { try deleteHighScores(); problem = nil } catch { problem = error.localizedDescription } }
+                } message: { Text("The table goes back to the one the game starts with. This cannot be undone.") }
+            if let problem { Text("The high scores could not be deleted: \(problem)").foregroundStyle(.orange) }
+        } header: { Text("Start and high scores") } footer: {
+            Text("The original forgot its high scores when it was switched off. Enter your initials with the d-pad, not the stick. Changes to the first setting take effect the next time the game is started.")
+        }
+    }
+
+    /// In percent of a real NUON's. Not Android's 150 and 200: they ask 81 and 108 million packets a second
+    /// of each processor's thread, and an iPhone 15 Pro does about 55 (core/docs/wasm-port.md).
+    private static let speeds = [60, 100]
+
+    private func name(speed: Int) -> String { speed == 60 ? "Console pace" : (Double(speed) / 100).formatted(.number.precision(.fractionLength(0...2))) + "×" }
+    private func name(limit: Int) -> String { limit > 0 ? "\(limit)" : "Uncapped" }
+
+    // MARK: Controls
+
+    @ViewBuilder private var controls: some View {
+        Section {
             Chips("Show touch controls", chosen: $settings.touchControls, [("Auto", .auto), ("Always", .always), ("Never", .never)])
-            Toggle("Steer Tempest 3000 with the spinner", isOn: $settings.touchSpinner)
             Toggle("Auto-fire", isOn: $settings.autoFire)
         } header: { Text("Touch controls") } footer: {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Auto shows them when no controller is in use, and hides them as soon as a controller is; a tap brings them back. With Never, a tap opens the pause menu.")
-                Text("Put a thumb down anywhere on the left half of the screen and move it left or right: the claw turns that way for as long as you hold it there, faster the further you go, and turning back takes effect at once. The spinner on screen goes where your thumb does. Sensitivity and Weight above apply as they do to a controller’s stick. Other games do not use a spinner: they get a larger d-pad in its place, and L and R buttons, as Tempest 3000 does with this switched off.")
-            }
+            Text("Auto shows them when no controller is in use, and hides them as soon as a controller is; a tap brings them back. With Never, a tap opens the pause menu.")
         }
 
         Section {
@@ -144,7 +152,7 @@ struct OptionsView: View {
             }
             Button("Reset to defaults") { controllers.capturing = nil; settings.resetMapping() }
         } header: { Text("Buttons") } footer: {
-            Text("Tap a box, then press the controller button to use. With trigger steering on, L2 and R2 turn the claw and do not press the buttons shown for them here.")
+            Text("Tap a box, then press the controller button to use. In Tempest 3000 with trigger steering on (Per Game), L2 and R2 turn the claw and do not press the buttons shown for them here.")
         }
     }
 

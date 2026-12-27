@@ -142,6 +142,7 @@ final class UITests: XCTestCase {
         app.buttons["Options"].tap()
         XCTAssert(app.buttons["Done"].waitForExistence(timeout: 5))
     }
+    func perGame() { app.buttons["Per Game"].tap(); XCTAssert(app.staticTexts["Tempest 3000"].firstMatch.waitForExistence(timeout: 5)) }
     func turnOver(_ name: String) { find(app.switches[name]).switches.firstMatch.tap() }
 
     /// From the library, both ways up.
@@ -152,10 +153,13 @@ final class UITests: XCTestCase {
             app.buttons["Options"].tap()
             XCTAssert(app.buttons["Done"].waitForExistence(timeout: 5))
             let step = -app.collectionViews.firstMatch.frame.height * 0.55
-            for page in 1...4 { shot("options-\(name)-game-\(page)"); scroll(step) }
+            for page in 1...2 { shot("options-\(name)-game-\(page)"); scroll(step) }
             top()
             app.buttons["Controls"].tap()
-            for page in 1...8 { shot("options-\(name)-controls-\(page)"); scroll(step) }
+            for page in 1...5 { shot("options-\(name)-controls-\(page)"); scroll(step) }
+            top()
+            perGame()
+            for page in 1...7 { shot("options-\(name)-pergame-\(page)"); scroll(step) }
             app.buttons["Done"].tap()
             XCTAssert(app.buttons["Done"].waitForNonExistence(timeout: 5))
         }
@@ -164,16 +168,17 @@ final class UITests: XCTestCase {
     /// A drag that starts on a choice scrolls and chooses nothing.
     func testScrollingChoosesNothing() {
         app.buttons["Options"].tap()
+        perGame()
         let chip = option("Speed of the processors, Console pace"), usual = option("Speed of the processors, Default (1×)")
         XCTAssert(chip.waitForExistence(timeout: 5))
         usual.tap()
         for velocity in [XCUIGestureVelocity.slow, .default, .fast] {
             let from = chip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             from.press(forDuration: 0.01, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -200)), withVelocity: velocity, thenHoldForDuration: 0)
-            sleep(1); top()
+            sleep(1); top(); perGame()
             XCTAssert(find(usual).isSelected)
         }
-        app.swipeUp(); top()
+        app.swipeUp(); top(); perGame()
         XCTAssert(find(usual).isSelected)
     }
 
@@ -181,6 +186,7 @@ final class UITests: XCTestCase {
     func testOptionsAreKept() {
         func isOn(_ name: String) -> Bool { find(option(name)).isSelected }
         app.buttons["Options"].tap()
+        perGame()
         option("Speed of the processors, Default (1×)").tap() // an earlier run may have been cut short
         option("Frame rate limit, Default (24)").tap()
         option("Frame rate limit, 20").tap()
@@ -190,6 +196,7 @@ final class UITests: XCTestCase {
         shot("options-console-pace")
         app.terminate(); app.launch()
         app.buttons["Options"].tap()
+        perGame()
         XCTAssert(isOn("Speed of the processors, Console pace"))
         option("Speed of the processors, Default (1×)").tap()
         XCTAssert(isOn("Frame rate limit, 20"))
@@ -209,9 +216,10 @@ final class UITests: XCTestCase {
         open()
         turnOver("Stretch to fill the screen"); turnOver("Scanlines"); turnOver("Show the frame rate")
         turnOver("Play sound in Silent Mode")
+        top(); perGame()
         find(option("Frame rate limit, 20")).tap()
         done(); shot("stretched-with-rate")
-        open()
+        open(); perGame()
         find(option("Frame rate limit, Default (24)")).tap()
         find(app.buttons["Delete high scores…"]).tap()
         XCTAssert(app.alerts.buttons["Cancel"].waitForExistence(timeout: 5)); shot("delete-scores")
@@ -219,17 +227,20 @@ final class UITests: XCTestCase {
         sleep(1); top()
         turnOver("Stretch to fill the screen"); turnOver("Scanlines"); turnOver("Show the frame rate"); turnOver("Play sound in Silent Mode"); top()
         app.buttons["Controls"].tap()
-        turnOver("Steer Tempest 3000 with the spinner"); turnOver("Auto-fire")
+        turnOver("Auto-fire"); top(); perGame()
+        turnOver("Steer with the spinner on the screen")
         done(); shot("no-spinner-auto-fire")
         open()
         app.buttons["Controls"].tap()
-        turnOver("Steer Tempest 3000 with the spinner"); turnOver("Auto-fire")
+        turnOver("Auto-fire"); top(); perGame()
+        turnOver("Steer with the spinner on the screen")
         done(); shot("spinner-again")
     }
 
     // For ios/test-scores.sh, which puts a table there first and looks at the file afterwards.
     func deleteScores() {
         app.buttons["Options"].tap()
+        perGame()
         find(app.buttons["Delete high scores…"]).tap()
         app.alerts.buttons["Delete"].tap()
         app.buttons["Done"].tap()
