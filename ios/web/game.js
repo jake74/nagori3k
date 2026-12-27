@@ -1,21 +1,21 @@
 // The page's side of a running game (docs/ios-app.md). The core runs on
 // threads of its own (core/tools/wasm/host.cpp) and draws on the canvas itself.
 // This thread plays the sound the core leaves in a ring of shared memory,
-// writes the buttons held into a shared word, and hands changed saves to the
+// starts the controls on the screen (touch.js), and hands changed saves to the
 // app. The app calls nuancePause and nuanceResume.
 //
-// Told to the app: "running", "paused", "failed", "save" (name, data), "log"
+// Told to the app: "running", "paused", "failed", "save" (name, data), "knob" (x,y), "log"
 // and, if config.report is set, "stat" once a second.
 'use strict';
 
 var app = window.webkit.messageHandlers.app;
 function tell(kind, text) { app.postMessage({ kind: kind, text: text || '' }); }
 
-// config.json, from the app: { game, options: [], env: {}, saves: { name: base64 }, volume, report }
+// config.json, from the app: { game, options: [], env: {}, saves: { name: base64 }, controls: {}, volume, report }
 var config = null;
 
 // Offsets in the Shared structure of host.cpp.
-var BUTTONS = 0, STATE = 1, AUDIO_WRITE = 2, AUDIO_READ = 3, RETRO_FRAMES = 4, GAME_FRAMES = 5, AUDIO_LOST = 6, RING_FRAMES = 7, PAUSE = 8, PAUSED = 9, RING = 64;
+var BUTTONS = 0, STATE = 1, AUDIO_WRITE = 2, AUDIO_READ = 3, RETRO_FRAMES = 4, GAME_FRAMES = 5, AUDIO_LOST = 6, RING_FRAMES = 7, PAUSE = 8, PAUSED = 9, STICK_X = 10, RING = 64;
 var shared = 0; // address, once the core is up
 
 // Fresh views each time: the memory may have grown since the last look.
@@ -86,7 +86,8 @@ var bPause = false, bFailed = false;
 function nuancePause()
 {
   bPause = true;
-  if(shared) { Atomics.store(words(), BUTTONS, 0); Atomics.store(words(), PAUSE, 1); }
+  if(controls) controls.stop();
+  if(shared) Atomics.store(words(), PAUSE, 1);
   var sound = audio ? audio.suspend().catch(function() {}) : Promise.resolve();
   (function look() {
     if(!bPause) return; // going on already
@@ -100,25 +101,21 @@ function nuanceResume()
 {
   bPause = false; bPrimed = false; last = null;
   if(audio) audio.resume().catch(function(e) { tell('log', 'page: sound did not come back: ' + e); });
+  if(controls) controls.go();
   if(shared) Atomics.store(words(), PAUSE, 0);
 }
 
-// --- Buttons. A finger may slide from one to another. ---
+// --- The controls on the screen (touch.js) ---
 
-var buttons = Array.from(document.querySelectorAll('#pad b'));
+var controls = null, input = [0, 0]; // the buttons held, the stick
 
-function touched(event)
+function sendInput(buttons, stick)
 {
-  event.preventDefault();
-  var on = Array.from(event.touches).map(function(t) { return document.elementFromPoint(t.clientX, t.clientY); }), held = 0;
-  buttons.forEach(function(b) {
-    var bHeld = on.indexOf(b) >= 0;
-    b.classList.toggle('held', bHeld);
-    if(bHeld) held |= 1 << Number(b.dataset.button);
-  });
-  if(shared && !bPause) Atomics.store(words(), BUTTONS, held);
+  input = [buttons, stick];
+  if(!shared) return;
+  Atomics.store(words(), BUTTONS, buttons);
+  Atomics.store(words(), STICK_X, Math.trunc(stick * 32767));
 }
-['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(function(n) { document.addEventListener(n, touched, { passive: false }); });
 
 // --- Once a second: saves, and the figures if they are asked for ---
 
@@ -153,6 +150,7 @@ var Module = {
   onAbort: function(what) { failed('aborted: ' + what); },
   onRuntimeInitialized: function() {
     shared = Module._nuance_host_shared();
+    sendInput(input[0], input[1]);
     if(bPause) Atomics.store(words(), PAUSE, 1); // asked while the core was on its way
     for(var name in Module.nuanceSaves) saved[name] = Module.FS.stat('/saves/' + name).mtime.getTime();
     began = performance.now();
@@ -174,6 +172,8 @@ fetch('config.json').then(function(r) { return r.json(); }).then(function(given)
   Module.nuanceEnv = config.env;
   Module.nuanceSaves = {};
   for(var name in config.saves) Module.nuanceSaves[name] = Uint8Array.from(atob(config.saves[name]), function(c) { return c.charCodeAt(0); });
+  controls = new TouchControls(config.controls, sendInput, function(x, y) { tell('knob', x.toFixed(1) + ',' + y.toFixed(1)); });
+  if(bPause) controls.stop();
   startAudio();
   var script = document.createElement('script');
   script.src = 'nuance_wasm.js';

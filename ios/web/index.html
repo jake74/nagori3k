@@ -1,6 +1,6 @@
 <!doctype html>
-<!-- The page a game runs in (docs/ios-app.md): a canvas for the picture and
-     plain buttons for the thumbs. game.js does the rest. The pause button and
+<!-- The page a game runs in (docs/ios-app.md): a canvas for the picture,
+     touch.js for the controls over it, and game.js for the rest. The pause button and
      everything that asks something of the player are the app's, over this page. -->
 <html>
 <head>
@@ -12,26 +12,16 @@
   body { display: flex; align-items: center; justify-content: center; }
   /* 4:3, as large as the screen lets it be. */
   #canvas { width: min(100vw, 133.333vh); height: min(100vh, 75vw); }
-  #pad { --l: max(16px, env(safe-area-inset-left)); --r: max(16px, env(safe-area-inset-right)); --b: max(16px, env(safe-area-inset-bottom)); }
-  #pad b { position: fixed; width: 56px; height: 56px; line-height: 56px; text-align: center; font: 500 18px/56px -apple-system, sans-serif; color: #fff9; background: #fff2; border-radius: 50%; }
-  #pad b.held { background: #fff6; }
-  #pad b.word { font-size: 12px; }
+  /* What the notch and the home bar leave free, for touch.js to measure. */
+  #safe { position: fixed; top: env(safe-area-inset-top); right: env(safe-area-inset-right); bottom: env(safe-area-inset-bottom); left: env(safe-area-inset-left); }
+  #controls svg { position: fixed; top: 0; left: 0; will-change: transform, opacity; font-family: -apple-system, sans-serif; }
 </style>
 </head>
 <body>
 <canvas id="canvas" width="720" height="480"></canvas>
-<!-- data-button: the libretro joypad button. The app's pause button has the top left corner. -->
-<div id="pad">
-  <b data-button="10" style="left:var(--l);top:76px">L</b>
-  <b data-button="4" style="left:calc(var(--l) + 56px);bottom:calc(var(--b) + 112px)">&#9650;&#xFE0E;</b>
-  <b data-button="6" style="left:var(--l);bottom:calc(var(--b) + 56px)">&#9664;&#xFE0E;</b>
-  <b data-button="7" style="left:calc(var(--l) + 112px);bottom:calc(var(--b) + 56px)">&#9654;&#xFE0E;</b>
-  <b data-button="5" style="left:calc(var(--l) + 56px);bottom:var(--b)">&#9660;&#xFE0E;</b>
-  <b data-button="3" class="word" style="right:var(--r);top:12px">START</b>
-  <b data-button="11" style="right:var(--r);top:76px">R</b>
-  <b data-button="0" style="right:calc(var(--r) + 72px);bottom:calc(var(--b) + 12px)">B</b>
-  <b data-button="8" style="right:var(--r);bottom:calc(var(--b) + 48px)">A</b>
-</div>
+<div id="safe"></div>
+<div id="controls" aria-hidden="true"></div>
+<script src="touch.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

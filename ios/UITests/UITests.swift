@@ -74,6 +74,46 @@ final class UITests: XCTestCase {
         sleep(4)
     }
 
+    /// Starts again with a trace of the claw in the log (docs/ios-app.md),
+    /// the knob in its first place and no scores kept.
+    func playTraced(_ more: String...) {
+        app.terminate()
+        app.launchArguments += ["-touchKnob", "none", "-option", "nuance_t3k_high_scores=do not keep", "-env", "NUANCE_T3K_TRACE=1,100000"] + more
+        app.launch()
+        tile.tap()
+        waitUntilRunning()
+    }
+
+    /// The controls by a real finger, which XCTest has one of: START and A into a game, then two strokes.
+    func testTouchControls() {
+        playTraced()
+        let size = app.frame.size, corner = app.coordinate(withNormalizedOffset: .zero)
+        func at(_ x: Double, _ y: Double) -> XCUICoordinate { corner.withOffset(CGVector(dx: x < 0 ? size.width + x : x, dy: y < 0 ? size.height + y : y)) }
+        let side = pause.frame.midX - 38, bottom = size.width > 1000 ? 20.0 : 21.0 // the safe area
+        let a = at(-side - 100, -bottom - 100), start = at(-side - 54, pause.frame.midY)
+        sleep(3); start.press(forDuration: 0.2); sleep(2); start.press(forDuration: 0.2); sleep(4)
+        for _ in 1...28 { a.press(forDuration: 0.2) }
+        at(300, 250).press(forDuration: 0.05, thenDragTo: at(390, 250), withVelocity: .fast, thenHoldForDuration: 0.5)
+        shot("steered"); sleep(2)
+        at(300, 250).press(forDuration: 0.05, thenDragTo: at(210, 250), withVelocity: .fast, thenHoldForDuration: 0.5)
+        sleep(2)
+        shot("steered-back")
+    }
+
+    /// Needs a build with TEST_TOUCHES: a thumb steers and A is held throughout while Pause is tapped. Afterwards
+    /// the stick must be centred and A up although the fingers never lifted.
+    func testPauseWhileSteering() {
+        playTraced("-env", "NUANCE_TOUCHES=100-400:300,250>390,250>390,250>390,250;100-400:-159,-121")
+        sleep(8)
+        shot("steering")
+        pause.tap()
+        XCTAssert(app.buttons["Continue"].waitForExistence(timeout: 5))
+        shot("paused-steering")
+        app.buttons["Continue"].tap()
+        sleep(5)
+        shot("after-pause")
+    }
+
     func testAddCancelAndDelete() {
         let add = app.buttons["Add a game"].firstMatch
         func choose() {

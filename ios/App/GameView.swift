@@ -23,14 +23,13 @@ struct GameView: View {
         .defersSystemGestures(on: .all) // a thumb near the edge is playing
     }
 
+    // The app's own rather than the page's, so that there is a way out of a page
+    // that does not answer. Placed and drawn as Android's: see web/touch.js.
     private var pauseButton: some View {
-        Button { session.pause() } label: {
-            Image(systemName: "pause.fill").foregroundStyle(.white.opacity(0.6))
-                .frame(width: 48, height: 48).background(.white.opacity(0.13), in: Circle())
-        }
-        .accessibilityLabel("Pause")
-        .padding(12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        Button("Pause") { session.pause() }
+            .buttonStyle(PauseStyle())
+            .accessibilityLabel("Pause") // the style draws no text
+            .position(x: 38, y: 34)
     }
 
     private var menu: some View {
@@ -47,6 +46,18 @@ struct GameView: View {
             .frame(width: 300)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
         }
+    }
+}
+
+private struct PauseStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        let line = Color.white.opacity((configuration.isPressed ? 0.87 : 0.44) * 0.8)
+        RoundedRectangle(cornerRadius: 8)
+            .fill(.white.opacity((configuration.isPressed ? 0.4 : 0.094) * 0.8))
+            .stroke(line, lineWidth: 1.5)
+            .overlay { HStack(spacing: 8.8) { ForEach(0..<2, id: \.self) { _ in line.frame(width: 4.4, height: 17.6) } } }
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle().inset(by: -6))
     }
 }
 

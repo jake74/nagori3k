@@ -1,4 +1,4 @@
-# The iPhone and iPad app: first stage
+# The iPhone and iPad app
 
 A library, a game full screen, and saves that last. The core runs as
 WebAssembly in a web view, the only place iOS lets an app make machine code;
@@ -26,19 +26,20 @@ xcrun devicectl device install app --device <id> build/ios/dd/Build/Products/Rel
 | `App/NagoriApp.swift` | the app, and landscape while a game is on |
 | `App/Library.swift`, `LibraryView.swift` | the games in Documents; adding and deleting; the grid |
 | `App/BoxArt.swift` | cover art, by the Mac and Android apps' rule |
-| `App/Timing.swift` | **processor speed and frame limit for each game: change them here, nowhere else** |
+| `App/Timing.swift` | **processor speed and frame limit for each game: change them here, nowhere else**; below it the same for the controls: spinner or not, sensitivity, weight |
 | `App/GameSession.swift`, `GameView.swift` | one run of one game: web view, pausing, saves; the pause menu |
 | `App/GameServer.swift` | the server on 127.0.0.1 that the page comes from |
 | `App/Saves.swift` | the saves on disk |
 | `App/Automation.swift` | launch arguments for measured runs; does nothing without them |
-| `web/` | the page: canvas, sound, touch buttons, handing over saves |
+| `web/` | the page: `game.js` (canvas, sound, handing over saves) and `touch.js` (the controls) |
 | `UITests/`, `test.sh` | goes through the app by its buttons, in the simulator |
+| `test-touch.sh` | compares `touch.js` with Android's `TouchControls.kt` |
 
 - **A game's life.** Tapping a tile makes a `GameSession`: it reads the game's
   saves, opens a server on a free port and loads the page, which starts the
   core. Ending it closes the server and lets go of the web view; the web
   process, and the game's 300 MB with it, goes too. The next game gets a new one.
-- **The server** looks a request up in a table of six paths (page, script, the
+- **The server** looks a request up in a table of seven paths (page, two scripts, the
   core's two files, `config.json`, the disc image). Nothing in a request ever
   becomes part of a file name.
 - **Saves.** The core writes to `/saves`, which in the page is only memory. The
@@ -58,8 +59,20 @@ xcrun devicectl device install app --device <id> build/ios/dd/Build/Products/Rel
 - **Disc images** are copied in 4 MB pieces to a temporary file that is moved
   into Documents when whole. They are kept out of iCloud backup; saves are not.
 
-For the next stage: a controller or better touch controls write the same word
-of buttons that `web/game.js` does, and options belong beside `Timing.of`.
+- **Touch controls** are Android's (`TouchControls.kt`, "Touch controls" in
+  `STATUS.md`): the same numbers, a dp being a point, kept in from the notch and
+  the home bar. A change to one belongs in the other. The page draws them, as
+  pieces of SVG that are only moved, turned and faded, and writes buttons and
+  stick straight to the memory the core reads; while nothing changes, nothing
+  runs. The stick goes in as an analogue stick, for the core's flywheel. Two things differ:
+  - The pause button is the app's own, drawn and placed as Android's, so that
+    there is a way out of a page that does not answer.
+  - The knob's place is kept in points from the corner, for all games at once.
+- **Other games** than Tempest 3000 get the d-pad in the knob's place and L and
+  R under Pause and START. A `.chd` whose name does not give Tempest away gets these too.
+
+For the next stage: a controller writes the same words as `sendInput` in
+`web/game.js`, and options belong beside `Timing.of` and `Controls.of`.
 
 ### Changed in the core
 
@@ -83,6 +96,15 @@ xcrun devicectl device process launch --terminate-existing --device <id> -- gg.d
 back, leaving the app, adding, cancelling and deleting by the real buttons, and
 leaves pictures in `build/ios/shots`.
 
+XCTest has one finger and a phone has none, so `TEST_TOUCHES=1 ios/build.sh`
+makes a build with `UITests/touches.js` added to the page: fingers by game
+frame, `-env "NUANCE_TOUCHES=530-560:250,250>340,250;540-550:-159,-121"`.
+A normal build does not contain it. `testPauseWhileSteering` runs without it too, but then
+shows nothing about steering; what the claw did is in the log
+(`NUANCE_T3K_TRACE`), which nothing checks by itself. Two arguments for runs that
+should leave nothing behind: `-option "nuance_t3k_high_scores=do not keep"`,
+and `-touchKnob none`, which starts with the knob in its first place (a stroke still saves a new one).
+
 ## Tested
 
 2026-12-26, Tempest 3000, on an iPhone 15 Pro (iOS 27.3) unless it says otherwise.
@@ -98,13 +120,25 @@ leaves pictures in `build/ios/shots`.
 | Simulator only | the same by the real buttons (`test.sh`), an image that is no game, one too large for the disk, a `.chd`, Merlin Racing for 40 s, a renamed Tempest 3000, an iPad mini, requests to the server for other paths (404) and by the network address (refused) |
 | Native core | builds; Tempest 3000 headless, 60 s: 1392 game frames at a limit of 24; scores saved and restored |
 
+Touch controls, the same day:
+
+| | |
+|---|---|
+| Against the Kotlin | `test-touch.sh`: `dpadHit` 51842 points the same; `knobKeep` 201 weights and `steer` 40000 steps within 0.0000001 |
+| Simulator, in a level | let go after a stroke, the claw coasts on for 7 lanes and stops; the thumb turning back at frame 541 has it going the other way from frame 547, the time the flywheel takes; A held while steering; START, A and d-pad in the menus; L, R and d-pad in the layout without a spinner |
+| Paused while steering | simulator by the button, iPhone by leaving for Settings: stick centred and A up afterwards with both fingers still down |
+| iPhone, 5 minutes | the script of the table above, pressed by touches, with a thumb moving the knob all the time: 22.9, 23.8, 23.6, 23.9, 23.7 game frames/s by minute |
+| iPhone, steering | six rounds of 66 s, only the 163 seconds in which the claw moved: 23.3 by touches, 22.8 with the same strokes from the core's script and the controls idle. No second with silence in the sound; heat 2 of 3 |
+
 `test.sh` once stood still for two minutes at every step from the fifth round:
 XCTest waited for an animation it thought unfinished, while the app was idle and
 answered every tap. It passed the other three times; the cause was not found.
 
 ## Not done, not known
 
-- Touch controls like Android's, game controllers and an Options screen: next.
+- Game controllers and an Options screen: next.
+- The touch controls have not been played by hand on a phone: the runs above
+  used made-up fingers there, and one real finger's worth in the simulator.
 - No save states: a game that iOS ends is lost, apart from the saved scores.
 - Pausing with the screen locked, in a phone call or for longer than two minutes
   away was not tried. Nor was leaving the phone short of memory.

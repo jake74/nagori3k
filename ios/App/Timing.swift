@@ -23,6 +23,33 @@ struct Timing {
     }
 }
 
+/// The controls on the screen (web/touch.js) and how the stick behaves. The other
+/// table to change by hand until there is an Options screen.
+///
+/// - spinner: the left of the screen steers with an invisible stick, under a knob;
+///   without it the d-pad takes the knob's place and there are L and R buttons.
+/// - sensitivity and weight: the core's flywheel, in percent, as in the Mac and Android apps.
+struct Controls {
+    var spinner: Bool, sensitivity = 140, weight = 100
+
+    static let tempest3000 = Controls(spinner: true)
+    static let otherGames  = Controls(spinner: false) // no use for a spinner
+
+    static func of(_ game: Game) -> Controls { game.isTempest3000 ? tempest3000 : otherGames }
+
+    var coreOptions: [String] {
+        ["nuance_controller=\(spinner ? "analog stick" : "d-pad only")", "nuance_spinner_sensitivity=\(sensitivity)%", "nuance_spinner_inertia=\(weight)%"]
+    }
+
+    var forPage: [String: Any] { ["spinner": spinner, "weight": weight, "knob": Self.knob ?? NSNull()] }
+
+    /// Where the thumb last left the knob, in points from the left and the bottom.
+    static var knob: [Double]? {
+        get { (UserDefaults.standard.array(forKey: "touchKnob") as? [Double]).flatMap { $0.count == 2 ? $0 : nil } }
+        set { UserDefaults.standard.set(newValue, forKey: "touchKnob") }
+    }
+}
+
 extension Game {
     /// By the name written on the disc, so that a renamed file is still known.
     /// A .chd is compressed and does not show it: there the file's name decides.

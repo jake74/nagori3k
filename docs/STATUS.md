@@ -85,8 +85,8 @@ this up next. The detailed history is in
    WebAssembly in a web view (`wasm-port` branch of the core). The app in
    `ios/` has a library, adds `.iso` and `.chd` images, keeps high scores,
    pauses when it is left, and plays Tempest 3000 at 18-24 fps on an
-   iPhone 15 Pro. See [ios-app.md](ios-app.md). Next: Android's touch
-   controls, game controllers, Options.
+   iPhone 15 Pro. It has Android's touch controls, not yet played by hand.
+   See [ios-app.md](ios-app.md). Next: game controllers, Options.
 
 ## Touch controls
 

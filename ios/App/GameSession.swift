@@ -34,13 +34,14 @@ final class GameSession: NSObject, ObservableObject, WKScriptMessageHandler, WKN
         // The core names its saves after the image, so in the page every image is "game".
         let disc = "/disc/game." + game.url.pathExtension.lowercased()
         // Of an option given twice the core takes the first.
-        let options = (Automation.run?.options ?? []) + Timing.of(game).coreOptions + ["nuance_skip_controller_message=enabled"]
+        let options = (Automation.run?.options ?? []) + Timing.of(game).coreOptions + Controls.of(game).coreOptions + ["nuance_skip_controller_message=enabled"]
         Automation.note("app", "\(game.title): \(options.joined(separator: " "))")
         let config: [String: Any] = [
             "game": disc,
             "options": options,
             "env": ["NUANCE_ARM64_JIT": "1"].merging(Automation.run?.env ?? [:]) { $1 },
             "saves": try saves.load().mapValues { $0.base64EncodedString() },
+            "controls": Controls.of(game).forPage,
             "volume": Automation.run?.volume ?? 1,
             "report": Automation.run != nil,
         ]
@@ -48,6 +49,7 @@ final class GameSession: NSObject, ObservableObject, WKScriptMessageHandler, WKN
         site = [
             "/": .file(resources.appending(path: "web/index.html")),
             "/game.js": .file(resources.appending(path: "web/game.js")),
+            "/touch.js": .file(resources.appending(path: "web/touch.js")),
             "/nuance_wasm.js": .file(resources.appending(path: "core/nuance_wasm.js")),
             "/nuance_wasm.wasm": .file(resources.appending(path: "core/nuance_wasm.wasm")),
             "/config.json": .data(try JSONSerialization.data(withJSONObject: config)),
@@ -229,6 +231,9 @@ final class GameSession: NSObject, ObservableObject, WKScriptMessageHandler, WKN
                 Automation.note("app", "could not store \(text): \(error)")
                 saveProblem = "Your scores could not be saved: \(error.localizedDescription)"
             }
+        case "knob":
+            let place = text.split(separator: ",").compactMap { Double($0) }
+            if place.count == 2, place.allSatisfy({ (0...10000).contains($0) }) { Controls.knob = place }
         default: break
         }
     }
