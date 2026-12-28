@@ -27,7 +27,7 @@ fi
 rm "$P/UITests/touches.js" "$P/UITests/TestController.swift"
 cp "$ROOT/build/wasm/nuance_wasm.js" "$ROOT/build/wasm/nuance_wasm.wasm" "$P/core"
 # One picture of 1024 points without transparency, which going through JPEG takes away.
-sips -s format jpeg -s formatOptions 100 -z 1024 1024 "$ROOT/art/nagori3k.png" --out "$OUT/icon.jpg" >/dev/null
+sips -s format jpeg -s formatOptions 100 -z 1024 1024 "$ROOT/art/icon.png" --out "$OUT/icon.jpg" >/dev/null
 sips -s format png "$OUT/icon.jpg" --out "$P/Assets.xcassets/AppIcon.appiconset/icon.png" >/dev/null
 echo '{"info":{"author":"xcode","version":1}}' > "$P/Assets.xcassets/Contents.json"
 echo '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$P/Assets.xcassets/AppIcon.appiconset/Contents.json"
