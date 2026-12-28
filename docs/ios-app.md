@@ -148,7 +148,7 @@ leaves pictures in `build/ios/shots`.
 
 XCTest has one finger and a phone has none, so `TEST_TOUCHES=1 ios/build.sh`
 makes a build with `UITests/touches.js` added to the page: fingers by game
-frame, `-env "NUANCE_TOUCHES=530-560:250,250>340,250;540-550:-159,-121"`.
+frame, `-env "NUANCE_TOUCHES=530-560:250,250>340,250;540-550:-135,-105"`.
 It also adds `UITests/TestController.swift`, one of Apple's writable controller
 objects, pressed by notifications (listed in the file): `xcrun simctl spawn <id>
 notifyutil -p gg.dekiru.nagori3k.test.a.1`. That tries everything from the

@@ -103,7 +103,7 @@ final class UITests: XCTestCase {
     /// Needs a build with TEST_TOUCHES: a thumb steers and A is held throughout while Pause is tapped. Afterwards
     /// the stick must be centred and A up although the fingers never lifted.
     func testPauseWhileSteering() {
-        playTraced("-env", "NUANCE_TOUCHES=100-400:300,250>390,250>390,250>390,250;100-400:-159,-121")
+        playTraced("-env", "NUANCE_TOUCHES=100-400:300,250>390,250>390,250>390,250;100-400:-135,-105")
         sleep(8)
         shot("steering")
         pause.tap()

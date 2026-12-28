@@ -69,8 +69,8 @@ private class TouchButton(val code: Int, val label: String, val anchor: Anchor, 
 
 /** The one list to add buttons to. */
 private val touchButtons = listOf(
-    TouchButton(Native.A, "A", Anchor.BOTTOM_RIGHT, 100f, 100f, 96f, 96f, true),
-    TouchButton(Native.B, "B", Anchor.BOTTOM_RIGHT, 196f, 164f, 72f, 72f, true),
+    TouchButton(Native.A, "A", Anchor.BOTTOM_RIGHT, 76f, 84f, 96f, 96f, true),
+    TouchButton(Native.B, "B", Anchor.BOTTOM_RIGHT, 172f, 148f, 72f, 72f, true),
     TouchButton(Native.START, "START", Anchor.TOP_RIGHT, 54f, 34f, 76f, 34f, false),
     TouchButton(MENU, "", Anchor.TOP_LEFT, 38f, 34f, 44f, 44f, false),
 )
@@ -231,8 +231,8 @@ class TouchControlsView(context: Context, private val app: MainActivity) : View(
             // No knob: the d-pad is the left thumb's control, at the knob's size, set as far in from the
             // left and bottom edges as the A button is from the right and bottom, so their lower edges line up.
             val a = touchButtons.first { it.code == Native.A }
-            val margin = a.cy - a.h / 2
-            place(dpadRect, Anchor.BOTTOM_LEFT, margin + KNOB_SIZE_DP / 2, margin + KNOB_SIZE_DP / 2, KNOB_SIZE_DP, KNOB_SIZE_DP)
+            val inX = a.cx - a.w / 2; val inY = a.cy - a.h / 2
+            place(dpadRect, Anchor.BOTTOM_LEFT, inX + KNOB_SIZE_DP / 2, inY + KNOB_SIZE_DP / 2, KNOB_SIZE_DP, KNOB_SIZE_DP)
             return
         }
         val r = dpadSize * density / 2

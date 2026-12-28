@@ -22,8 +22,10 @@ only runs at speed with a dynamic compiler, and Apple does not allow apps on
 those devices to use one, except inside a web view. So that is where the
 emulator runs there, as WebAssembly. [How it is put together](docs/ios-app.md).
 
-Other NUON games should work too, but Tempest 3000 is the one this project
-is measured against.
+Tempest 3000 is the game this project is measured against. Merlin Racing,
+Ballistic and Space Invaders XL run too, with less testing. Iron Soldier 3
+and FreeFall 3050 A.D. do not work yet: they need video playback, which the
+emulator core does not have.
 
 **Made with AI.** The code in this repository, and the Arm64 compiler added
 to the emulator core, were written with an AI coding assistant, directed
@@ -82,10 +84,11 @@ d-pad works the same with both.
 ## A spinner on glass
 
 The arcade Tempest was played with a spinner: a weighted knob you turn with
-your fingertips, with nothing to stop it going round and round. Tempest 3000
-was written to be played with one too. It matters enough to how the game
-feels that the Android app's touch controls are an attempt to put that knob
-on a touchscreen, rather than a picture of a joystick.
+your fingertips, with nothing to stop it going round and round. Whilst
+Tempest 3000 was written to use the digital inputs of a joypad, Jeff Minter
+left us a gift in the code: the game natively listens for a spinner. It
+matters enough to how the game feels that the touch controls are an attempt
+to put that knob on a touchscreen, rather than a picture of a joystick.
 
 - **Your thumb is the knob.** Put it down anywhere on the left half of the
   screen. Where it lands is the centre. Move it left or right and the claw

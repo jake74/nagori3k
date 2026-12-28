@@ -64,8 +64,8 @@ function TouchControls(given, put, placed)
   // bit: of the joypad. (cx, cy): the centre, from the side it is on and from the
   // bottom, or the top if top is set. The pause button, top left at (38, 34), is the app's own.
   var buttons = [
-    { bit: 1 << 8, label: 'A', right: true, cx: 100, cy: 100, w: 96, h: 96, round: true },
-    { bit: 1 << 0, label: 'B', right: true, cx: 196, cy: 164, w: 72, h: 72, round: true },
+    { bit: 1 << 8, label: 'A', right: true, cx: 76, cy: 84, w: 96, h: 96, round: true },
+    { bit: 1 << 0, label: 'B', right: true, cx: 172, cy: 148, w: 72, h: 72, round: true },
     { bit: 1 << 3, label: 'START', right: true, top: true, cx: 54, cy: 34, w: 76, h: 34 }
   ];
   // Other games may want the shoulder buttons.
@@ -139,8 +139,8 @@ function TouchControls(given, put, placed)
     var r = DPAD / 2;
     if(!bSpinner)
     {
-      var margin = buttons[0].cy - buttons[0].h / 2;
-      cross.x = inset.l + margin + r; cross.y = height - inset.b - margin - r;
+      var a = buttons[0];
+      cross.x = inset.l + a.cx - a.w / 2 + r; cross.y = height - inset.b - a.cy + a.h / 2 - r;
     }
     else
     {
