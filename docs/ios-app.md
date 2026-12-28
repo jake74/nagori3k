@@ -32,6 +32,7 @@ xcrun devicectl device install app --device <id> build/ios/dd/Build/Products/Rel
 | `App/GameSession.swift`, `GameView.swift` | one run of one game: web view, pausing, saves; the pause menu |
 | `App/GameServer.swift` | the server on 127.0.0.1 that the page comes from |
 | `App/Saves.swift` | the saves on disk |
+| `App/PrivacyInfo.xcprivacy` | what Apple asks every app to declare: no data collected, and why it uses three system features. **Update it, and the website's privacy page, when the app starts to use another or to go online for anything new** |
 | `App/Automation.swift` | launch arguments for measured runs; does nothing without them |
 | `web/` | the page: `game.js` (canvas, sound, handing over saves) and `touch.js` (the controls) |
 | `UITests/`, `test.sh` | goes through the app by its buttons, in the simulator |

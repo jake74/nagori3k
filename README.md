@@ -9,17 +9,18 @@ game was released in 2000 for NUON, a games platform built into a handful
 of DVD players, and it has been out of reach for most people ever since:
 the players are scarce, and for years no emulator could run it at speed.
 
-The aim is a native app for Mac, and then Android, that plays Tempest 3000
-properly, with nothing to configure:
+The aim is a native app for Mac, Android, iPhone and iPad that plays Tempest
+3000 properly, with nothing to configure:
 
 - a library built from a folder of your own disc images;
 - controller support and button remapping;
 - the scanline look switched on or off;
-- an on-screen controller on Android phones and tablets.
+- an on-screen controller on phones and tablets.
 
-There is no iPhone or iPad version planned for now. Tempest 3000 only runs
-at speed with a dynamic compiler, and Apple does not allow apps on those
-devices to use one.
+The iPhone and iPad app is new and not in the App Store yet. Tempest 3000
+only runs at speed with a dynamic compiler, and Apple does not allow apps on
+those devices to use one, except inside a web view. So that is where the
+emulator runs there, as WebAssembly. [How it is put together](docs/ios-app.md).
 
 Other NUON games should work too, but Tempest 3000 is the one this project
 is measured against.
@@ -113,35 +114,40 @@ you pick one up. Under Options, Controls, Touch controls, you can keep them
 always or never, and switch the spinner off: other NUON games have no use
 for one, and the d-pad then takes its place.
 
-This has been played on one tablet. It has not been tried on a phone.
+The iPhone and iPad app has the same controls. They have been played on one
+Android tablet and two phones, one of them an iPhone.
 
 ## A demanding game, and what it has been tested on
 
 Tempest 3000 is hard work to emulate. The NUON had four processors running
 at once, and the game uses all of them flat out: even the original players
 dropped frames in the busiest scenes. Here every instruction for all four
-is translated into Arm64 code as the game runs. With that translation
+is translated into machine code as the game runs. With that translation
 switched off, an M4 Pro manages about 5 frames a second, so a fast, recent
 processor is not optional.
 
-It has been played on exactly two devices:
+It has been played on exactly four devices:
 
 | Device | Chip | System | Result |
 |---|---|---|---|
 | Mac mini (2024) | Apple M4 Pro | macOS 27.2 | 30 frames a second in ordinary play, the original's speed |
 | Xiaomi Pad Mini | MediaTek MT8799 | Android 16 | The same |
+| iPhone 15 Pro | Apple A17 Pro | iOS | About 20 frames a second, limited to 24 |
+| Poco X8 | Snapdragon SM6435 | Android 16 | About 16 frames a second in version 0.3; a version still in the works reaches 25 or more |
 
-On both, the busiest later levels dip to somewhere between 18 and 26
-frames a second. Both chips are among the fastest of their kind. Nothing
-slower has been tried, on either platform, so how it runs on an older Mac,
-a mid-range tablet or a phone is not known. If you try one, switch on the
-frame rate counter under Options: in ordinary play it should sit at 30.
+On the Mac and the tablet, the busiest later levels dip to somewhere
+between 18 and 26 frames a second. Apart from the Poco's, these chips are
+among the fastest of their kind. How it runs on an older Mac, another
+mid-range device or an older iPhone is not known. If you try one, switch on
+the frame rate counter under Options: in ordinary play it should sit at 30
+on a Mac or an Android device.
 
 ## Status
 
 Early. The emulator core runs Tempest 3000 at the speed of the original
-hardware, and there are first versions of a Mac app and an Android app
-(Android 10 or later, Arm64). The Android app has touch controls built
+hardware, and there are first versions of a Mac app, an Android app
+(Android 10 or later, Arm64) and an iPhone and iPad app (iOS 17 or later,
+not released yet). The Android and iPhone apps have touch controls built
 around an on-screen spinner (see "A spinner on glass" above). The Mac app
 has:
 
