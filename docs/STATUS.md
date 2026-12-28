@@ -135,10 +135,11 @@ and `touch: stick <-1..1>` (at most twice a second).
 
 ## The logo and icons
 
-The logo is `art/nagori3k.svg` (Jake's design, a square on black). Both
-app icons and the README image are made from it by
-`swift tools/make-icons.swift`, run from the repository root; the results
-are committed, so this is only needed when the logo changes.
+The red line is an infinity loop with a ring on its upper edge, on black.
+`art/icon.svg` is the loop alone: the icons of all the apps are made from it.
+`art/nagori3k.svg` has the name under it, for the README and the website.
+`swift tools/make-icons.swift`, run from the repository root, makes every
+size; the results are committed, so this is only needed when either changes.
 
 ## Signed Mac build
 

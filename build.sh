@@ -54,7 +54,7 @@ rm -rf build/nagori3k.app
 mkdir -p "$app/MacOS" "$app/Frameworks" "$app/Resources/system/nuance" build/obj
 plist "$app/Info.plist" gg.dekiru.nagori3k nagori3k nagori3k
 cp build/nuance_libretro.dylib "$app/Frameworks/"
-# The icon is made from art/nagori3k.svg by tools/make-icons.swift.
+# The icon is made from art/icon.svg by tools/make-icons.swift.
 cp mac/AppIcon.icns "$app/Resources/"
 cp core/bios.cof core/minibios.cof core/minibiosX.cof "$app/Resources/system/nuance/"
 clang++ -std=c++17 -O2 -mmacosx-version-min=14.0 -fobjc-arc -Wall -Wno-deprecated-declarations -c mac/App/NagoriGameView.mm -o build/obj/NagoriGameView.o
