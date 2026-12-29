@@ -131,7 +131,7 @@ It has been played on exactly two devices:
 
 | Device | Chip | System | Result |
 |---|---|---|---|
-| Mac mini (2024) | Apple M4 Pro | macOS 27.2 | 30 frames a second in ordinary play, the original's speed |
+| Mac mini (2024) | Apple M4 Pro | macOS 27.2 | 30 frames a second in ordinary play, its limit |
 | Xiaomi Pad Mini | MediaTek MT8799 | Android 16 | The same |
 
 On both, the busiest later levels dip to somewhere between 18 and 26
@@ -140,10 +140,14 @@ slower has been tried, on either platform, so how it runs on an older Mac,
 a mid-range tablet or a phone is not known. If you try one, switch on the
 frame rate counter under Options: in ordinary play it should sit at 30.
 
+How fast the original ran is not settled. In two videos of real players it
+averaged about 16 to 18 frames a second in play, quicker in quiet moments
+and slower in busy ones, and the game's own pace follows its frame rate.
+The frame rate limit is there so that you can choose the pace you like.
+
 ## Status
 
-Early. The emulator core runs Tempest 3000 at the speed of the original
-hardware, and there are first versions of a Mac app and an Android app
+Early. There are first versions of a Mac app and an Android app
 (Android 10 or later, Arm64). The Android app has touch controls built
 around an on-screen spinner (see "A spinner on glass" above). The Mac app
 has:
