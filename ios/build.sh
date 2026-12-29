@@ -4,13 +4,14 @@
 #
 #   ios/build.sh                 for the simulator
 #   TEAM=<team id> ios/build.sh device
+#   TEAM=<team id> ios/build.sh archive   for the App Store (docs/ios-app.md)
 #
 # Needs Xcode, xcodegen, CMake, Ninja and Emscripten: either emcmake is on the
 # PATH or EMSDK is the emsdk folder.
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(dirname "$HERE"); OUT="$ROOT/build/ios"; P="$OUT/project"
 command -v emcmake >/dev/null || . "${EMSDK:?set EMSDK to the emsdk folder}/emsdk_env.sh" >/dev/null 2>&1
-[ "$1" != device ] || : "${TEAM:?set TEAM to the signing team}"
+case "$1" in device|archive) false;; esac || : "${TEAM:?set TEAM to the signing team}"
 
 mkdir -p "$OUT"
 emcmake cmake -S "$ROOT/core" -B "$ROOT/build/wasm" -G Ninja -DCMAKE_BUILD_TYPE=Release > "$OUT/core.log" 2>&1 \
@@ -25,6 +26,7 @@ if [ -n "$TEST_TOUCHES" ]; then
   echo "WITH TEST INPUT, not for use"
 fi
 rm "$P/UITests/touches.js" "$P/UITests/TestController.swift"
+"$HERE/licences/build.sh" "$(dirname "$(command -v emcc)")" > "$P/Licences.txt"
 cp "$ROOT/build/wasm/nuance_wasm.js" "$ROOT/build/wasm/nuance_wasm.wasm" "$P/core"
 # One picture of 1024 points without transparency, which going through JPEG takes away.
 sips -s format jpeg -s formatOptions 100 -z 1024 1024 "$ROOT/art/icon.png" --out "$OUT/icon.jpg" >/dev/null
@@ -33,6 +35,14 @@ echo '{"info":{"author":"xcode","version":1}}' > "$P/Assets.xcassets/Contents.js
 echo '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$P/Assets.xcassets/AppIcon.appiconset/Contents.json"
 
 cd "$P"; xcodegen -q
+if [ "$1" = archive ]; then
+  [ -z "$TEST_TOUCHES" ] || { echo "not with test input"; exit 1; }
+  rm -rf "$OUT/nagori3k.xcarchive"
+  xcodebuild -quiet -project nagori3k.xcodeproj -scheme nagori3k -configuration Release -destination generic/platform=iOS -derivedDataPath "$OUT/dd" \
+    -archivePath "$OUT/nagori3k.xcarchive" CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$TEAM" archive
+  echo "built $OUT/nagori3k.xcarchive"
+  exit
+fi
 if [ "$1" = device ]; then
   xcodebuild -quiet -project nagori3k.xcodeproj -scheme nagori3k -configuration Release -destination generic/platform=iOS -derivedDataPath "$OUT/dd" \
     CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$TEAM" build

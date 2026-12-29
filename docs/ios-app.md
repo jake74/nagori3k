@@ -11,6 +11,9 @@ EMSDK=<emsdk folder> ios/build.sh                    # for the simulator
 EMSDK=<emsdk folder> TEAM=<team id> ios/build.sh device
 ```
 
+`ios/build.sh archive` instead of `device` makes `build/ios/nagori3k.xcarchive` for the
+App Store. Raise `CFBundleVersion` in `ios/project.yml` before every upload.
+
 Needs Xcode, xcodegen, CMake, Ninja and Emscripten. It builds the core, makes
 the Xcode project from `ios/project.yml` and builds the app, all in `build/`
 (git-ignored), and prints where the app is. It installs nothing:
@@ -34,6 +37,7 @@ xcrun devicectl device install app --device <id> build/ios/dd/Build/Products/Rel
 | `App/Saves.swift` | the saves on disk |
 | `App/PrivacyInfo.xcprivacy` | what Apple asks every app to declare: no data collected, and why it uses three system features. **Update it, and the website's privacy page, when the app starts to use another or to go online for anything new** |
 | `App/Automation.swift` | launch arguments for measured runs; does nothing without them |
+| `licences/build.sh` | puts together the text behind Options, Licences, from the sources. **Add a part when the core starts to use another library** |
 | `web/` | the page: `game.js` (canvas, sound, handing over saves) and `touch.js` (the controls) |
 | `UITests/`, `test.sh` | goes through the app by its buttons, in the simulator |
 | `test-scores.sh` | deletes the high scores in every way, in the simulator, and looks at the file |

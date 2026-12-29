@@ -166,6 +166,14 @@ final class UITests: XCTestCase {
     }
 
     /// A drag that starts on a choice scrolls and chooses nothing.
+    func testLicences() {
+        app.buttons["Options"].tap()
+        find(app.buttons["Licences"]); shot("options-about")
+        app.buttons["Licences"].tap()
+        XCTAssert(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Mike Perry' AND label CONTAINS 'Nuance development team'")).firstMatch.waitForExistence(timeout: 5))
+        shot("licences")
+    }
+
     func testScrollingChoosesNothing() {
         app.buttons["Options"].tap()
         perGame()

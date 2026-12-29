@@ -56,6 +56,10 @@ struct OptionsView: View {
             Text("Games are heard even when the \(UIDevice.current.localizedModel) is silenced, and music from other apps stops. Switched off, Silent Mode silences games too, and other music can play along.")
         }
 
+        Section {
+            NavigationLink("Licences") { Licences() }
+        } header: { Text("About") } footer: { Text("Built on Nuance, the NUON emulator by Mike Perry.") }
+
         Section {} footer: { Text("nagori3k \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")").frame(maxWidth: .infinity) }
     }
 
@@ -163,6 +167,19 @@ struct OptionsView: View {
                    in: Double(range.lowerBound)...Double(range.upperBound), step: Double(step))
                 .accessibilityLabel(title).accessibilityValue("\(value.wrappedValue)%")
         }
+    }
+}
+
+/// The notices of the software in the app, put together by licences/build.sh.
+private struct Licences: View {
+    private static let text = Bundle.main.url(forResource: "Licences", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+
+    var body: some View {
+        ScrollView {
+            Text(Self.text).font(.footnote).textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading).padding()
+        }
+        .navigationTitle("Licences")
     }
 }
 

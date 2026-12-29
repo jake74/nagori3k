@@ -17,7 +17,7 @@ this up next. The detailed history is in
   `./gradlew :app:assembleDebug`): the same, plus a pause menu (tap, Back,
   or Start and Select together) from which Options can be reached during a
   game. Tested on a Xiaomi Pad Mini, Android 16. Android 10 minimum, Arm64.
-- **Tempest 3000** runs at the original's speed on both, at 30 frames a
+- **Tempest 3000** runs on both at its limit of 30 frames a
   second in ordinary play. The busiest scenes dip to roughly 18-26.
 
 ## Open (updated 2026-11-18)

@@ -8,14 +8,17 @@ targets:
     sources:
       - App
       - Assets.xcassets
+      - { path: Licences.txt, buildPhase: resources } # written by licences/build.sh
       - { path: web, type: folder, buildPhase: resources }
       - { path: core, type: folder, buildPhase: resources }
     info:
       path: Info.plist
       properties:
         CFBundleDisplayName: nagori3k
-        CFBundleShortVersionString: "0.1"
+        CFBundleShortVersionString: "1.0"
         CFBundleVersion: "1"
+        # Nothing but https, through the system: no export papers needed.
+        ITSAppUsesNonExemptEncryption: false
         LSApplicationCategoryType: public.app-category.games
         UILaunchScreen: {}
         # The library is the Documents folder, "nagori3k" in the Files app.
@@ -29,6 +32,9 @@ targets:
         # allows only to an app that has the whole screen.
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIRequiresFullScreen: true
+        # The iPhone 15 Pro and later, and the iPads as quick; slower ones cannot keep up.
+        # Apple lets an update drop this, never add it.
+        UIRequiredDeviceCapabilities: [arm64, iphone-performance-gaming-tier]
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: gg.dekiru.nagori3k
       SWIFT_ACTIVE_COMPILATION_CONDITIONS: "" # build.sh fills it in for a test build
