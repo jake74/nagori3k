@@ -2,8 +2,6 @@
 
 # nagori3k
 
-*Nagori* (名残): the trace that lingers after something has passed.
-
 nagori3k exists to bring **Tempest 3000** back for fans of Jeff Minter. The
 game was released in 2000 for NUON, a games platform built into a handful
 of DVD players, and it has been out of reach for most people ever since:
